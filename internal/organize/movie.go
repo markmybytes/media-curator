@@ -10,10 +10,10 @@ import (
 	"strings"
 
 	"github.com/markmybytes/media-curator/internal/fileops"
+	lib "github.com/markmybytes/media-curator/internal/library"
 	"github.com/markmybytes/media-curator/internal/media"
 	"github.com/markmybytes/media-curator/internal/output"
 	"github.com/markmybytes/media-curator/internal/staging"
-	"github.com/markmybytes/media-curator/internal/subtitles"
 )
 
 const (
@@ -34,18 +34,18 @@ type SubtitleStateEntry struct {
 
 // MovieOrganizeResult is the result of movie placement.
 type MovieOrganizeResult struct {
-	FilesPlaced         []fileops.Pair         `json:"files_placed"`
-	Extras              []fileops.Pair         `json:"extras"`
-	Errors              []string               `json:"errors"`
-	Skipped             []string               `json:"skipped"`
-	SubtitlesPlaced     []fileops.Pair         `json:"subtitles_placed"`
-	SubtitlesUnpaired   []string               `json:"subtitles_unpaired"`
-	SubtitleErrors      []string               `json:"subtitle_errors"`
-	MovieRoot           *string                `json:"movie_root"`
-	SubtitleStates      []SubtitleStateEntry   `json:"subtitle_states"`
-	SubtitleCollisions  []subtitles.Collision  `json:"subtitle_collisions"`
-	SubtitleLocaleNotes []subtitles.LocaleNote `json:"subtitle_locale_notes"`
-	ExtraVideos         []string               `json:"extra_videos"`
+	FilesPlaced         []fileops.Pair       `json:"files_placed"`
+	Extras              []fileops.Pair       `json:"extras"`
+	Errors              []string             `json:"errors"`
+	Skipped             []string             `json:"skipped"`
+	SubtitlesPlaced     []fileops.Pair       `json:"subtitles_placed"`
+	SubtitlesUnpaired   []string             `json:"subtitles_unpaired"`
+	SubtitleErrors      []string             `json:"subtitle_errors"`
+	MovieRoot           *string              `json:"movie_root"`
+	SubtitleStates      []SubtitleStateEntry `json:"subtitle_states"`
+	SubtitleCollisions  []lib.Collision      `json:"subtitle_collisions"`
+	SubtitleLocaleNotes []lib.LocaleNote     `json:"subtitle_locale_notes"`
+	ExtraVideos         []string             `json:"extra_videos"`
 }
 
 // MovieOptions configures organize_movie.
@@ -81,7 +81,7 @@ func HasSubtitleSidecar(video string, subtitleDestinations []string) bool {
 	videoParent := filepath.Dir(video)
 	videoStem := fileops.Stem(filepath.Base(video))
 	for _, destination := range subtitleDestinations {
-		if filepath.Dir(destination) == videoParent && subtitles.PairsWithStem(destination, videoStem) {
+		if filepath.Dir(destination) == videoParent && lib.PairsWithStem(destination, videoStem) {
 			return true
 		}
 	}
@@ -89,7 +89,7 @@ func HasSubtitleSidecar(video string, subtitleDestinations []string) bool {
 		return false
 	}
 	for _, entry := range fileops.ListDir(videoParent) {
-		if fileops.IsFile(entry) && media.IsSubtitleCandidate(entry) && subtitles.PairsWithStem(entry, videoStem) {
+		if fileops.IsFile(entry) && media.IsSubtitleCandidate(entry) && lib.PairsWithStem(entry, videoStem) {
 			return true
 		}
 	}
@@ -257,14 +257,14 @@ func OrganizeMovie(sourceRoot, libraryRoot, folderName string, opts MovieOptions
 	videoStem := fileops.Stem(filepath.Base(video))
 	var paired []pairedSubtitle
 	for _, subtitle := range subs {
-		if !subtitles.PairsWithStem(subtitle, videoStem) {
+		if !lib.PairsWithStem(subtitle, videoStem) {
 			result.SubtitlesUnpaired = append(result.SubtitlesUnpaired, subtitle)
 			continue
 		}
-		name, notes := subtitles.NormalizedSubtitleNameWithNotes(subtitle, videoStem, nil)
+		name, notes := lib.NormalizedSubtitleNameWithNotes(subtitle, videoStem, nil)
 		paired = append(paired, pairedSubtitle{subtitle: subtitle, name: name})
 		for _, note := range notes {
-			entry := subtitles.LocaleNote{Video: destinationVideo, Note: note}
+			entry := lib.LocaleNote{Video: destinationVideo, Note: note}
 			found := false
 			for _, existing := range result.SubtitleLocaleNotes {
 				if existing == entry {
@@ -289,7 +289,7 @@ func OrganizeMovie(sourceRoot, libraryRoot, folderName string, opts MovieOptions
 	for _, name := range names {
 		sources := sourcesByName[name]
 		if len(sources) > 1 {
-			result.SubtitleCollisions = append(result.SubtitleCollisions, subtitles.Collision{
+			result.SubtitleCollisions = append(result.SubtitleCollisions, lib.Collision{
 				Video: destinationVideo, Sources: append([]string{}, sources...), Normalized: name,
 			})
 		}

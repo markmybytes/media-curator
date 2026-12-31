@@ -1,4 +1,4 @@
-package subtitles
+package library
 
 import (
 	"fmt"
@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/markmybytes/media-curator/internal/fileops"
-	"github.com/markmybytes/media-curator/internal/mapping"
 	"github.com/markmybytes/media-curator/internal/media"
 )
 
@@ -223,7 +222,7 @@ func PlaceEpisodeSubtitles(sourceVideo, destinationVideo string, opts PlaceSubti
 }
 
 // PlaceStagedSubtitles moves staged subtitles beside their mapped videos.
-func PlaceStagedSubtitles(stagingRoot, candidateRoot string, episodeMap *mapping.EpisodeMap, dryRun bool) MappedSubtitleResult {
+func PlaceStagedSubtitles(stagingRoot, candidateRoot string, episodeMap *EpisodeMap, dryRun bool) MappedSubtitleResult {
 	fileOps, _ := fileops.NewFileOps(dryRun, "move", func(string) {})
 	result := MappedSubtitleResult{}
 	subtitles := make([]string, 0)
@@ -242,7 +241,7 @@ func PlaceStagedSubtitles(stagingRoot, candidateRoot string, episodeMap *mapping
 	units, _ := groupUnits(subtitles)
 	handled := map[string]bool{}
 	claimed := map[string][]string{}
-	seriesDirName, err := mapping.SeriesDirectoryName(episodeMap.Series)
+	seriesDirName, err := SeriesDirectoryName(episodeMap.Series)
 	if err != nil {
 		result.Errors = append(result.Errors, err.Error())
 		return result

@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/markmybytes/media-curator/internal/fileops"
-	"github.com/markmybytes/media-curator/internal/mapping"
+	lib "github.com/markmybytes/media-curator/internal/library"
 	"github.com/markmybytes/media-curator/internal/media"
 	"github.com/markmybytes/media-curator/internal/split"
 )
@@ -420,7 +420,7 @@ func TestFX10DryRun(t *testing.T) {
 			"file": name, "season": 1, "episode": i + 1, "title": "Episode " + itoa(i+1),
 		})
 	}
-	episodeMap, err := mapping.FromDict(map[string]any{
+	episodeMap, err := lib.FromDict(map[string]any{
 		"series":   map[string]any{"title": "Tsukiyo no Marionette", "year": 2018, "tmdb_id": 990010},
 		"episodes": episodes,
 	})
@@ -551,7 +551,7 @@ func TestFX14CJKMappingDryRun(t *testing.T) {
 			"file": name, "season": 1, "episode": i + 1, "title": "Episode " + itoa(i+1),
 		})
 	}
-	episodeMap, err := mapping.FromDict(map[string]any{
+	episodeMap, err := lib.FromDict(map[string]any{
 		"series":   map[string]any{"title": "Kagami no Tabi", "year": 2024, "tmdb_id": 990014},
 		"episodes": episodes,
 	})

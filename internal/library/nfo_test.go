@@ -1,4 +1,4 @@
-package nfo
+package library
 
 import (
 	"os"
@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/markmybytes/media-curator/internal/fileops"
-	"github.com/markmybytes/media-curator/internal/mapping"
 )
 
 func TestGenerateNFOContent(t *testing.T) {
@@ -121,7 +120,7 @@ func TestGenerateEpisodeNFOS(t *testing.T) {
 	}
 }
 
-func mapOf(fileName string, episodeEnd *int64) *mapping.EpisodeMap {
+func mapOf(fileName string, episodeEnd *int64) *EpisodeMap {
 	episode := map[string]any{
 		"file": fileName, "season": 0, "episode": 2,
 		"title": "A & B <C>", "tmdb_episode_id": 456,
@@ -133,7 +132,7 @@ func mapOf(fileName string, episodeEnd *int64) *mapping.EpisodeMap {
 		"series":   map[string]any{"title": "Show"},
 		"episodes": []any{episode},
 	}
-	episodeMap, err := mapping.FromDict(value)
+	episodeMap, err := FromDict(value)
 	if err != nil {
 		panic(err)
 	}

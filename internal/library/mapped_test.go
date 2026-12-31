@@ -1,4 +1,4 @@
-package subtitles
+package library
 
 import (
 	"os"
@@ -7,10 +7,9 @@ import (
 	"testing"
 
 	"github.com/markmybytes/media-curator/internal/fileops"
-	"github.com/markmybytes/media-curator/internal/mapping"
 )
 
-func episodeMap(t *testing.T, file string, season int) *mapping.EpisodeMap {
+func episodeMap(t *testing.T, file string, season int) *EpisodeMap {
 	t.Helper()
 	value := map[string]any{
 		"series": map[string]any{"title": "Show", "year": 2026, "tmdb_id": 123},
@@ -18,7 +17,7 @@ func episodeMap(t *testing.T, file string, season int) *mapping.EpisodeMap {
 			map[string]any{"file": file, "season": season, "episode": 3, "title": "Episode"},
 		},
 	}
-	episodeMap, err := mapping.FromDict(value)
+	episodeMap, err := FromDict(value)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,33 +11,30 @@ import (
 
 	"github.com/markmybytes/media-curator/internal/fileops"
 	"github.com/markmybytes/media-curator/internal/job"
-	"github.com/markmybytes/media-curator/internal/mapping"
+	lib "github.com/markmybytes/media-curator/internal/library"
 	"github.com/markmybytes/media-curator/internal/media"
-	"github.com/markmybytes/media-curator/internal/nfo"
 	"github.com/markmybytes/media-curator/internal/organize"
 	"github.com/markmybytes/media-curator/internal/output"
 	"github.com/markmybytes/media-curator/internal/split"
 	"github.com/markmybytes/media-curator/internal/staging"
 	statuspkg "github.com/markmybytes/media-curator/internal/status"
-	"github.com/markmybytes/media-curator/internal/subtitles"
-	"github.com/markmybytes/media-curator/internal/verify"
 )
 
 var (
 	collectStatusFunc           = statuspkg.CollectStatus
 	syncStatusFunc              = statuspkg.SyncStatus
 	guardHostFunc               = job.GuardHost
-	loadMappingFunc             = mapping.Load
+	loadMappingFunc             = lib.Load
 	loadSplitPlanFunc           = split.LoadSplitPlan
 	splitStagingFunc            = split.SplitStaging
 	stageCopyFunc               = staging.StageCopy
-	placeStagedSubtitlesFunc    = subtitles.PlaceStagedSubtitles
-	placeMovieSubtitlesFunc     = subtitles.PlaceMovieSubtitles
-	applySubtitleRenamesFunc    = subtitles.ApplySubtitleRenames
-	generateMappedEpisodeNFOSFn = nfo.GenerateMappedEpisodeNFOS
+	placeStagedSubtitlesFunc    = lib.PlaceStagedSubtitles
+	placeMovieSubtitlesFunc     = lib.PlaceMovieSubtitles
+	applySubtitleRenamesFunc    = lib.ApplySubtitleRenames
+	generateMappedEpisodeNFOSFn = lib.GenerateMappedEpisodeNFOS
 	organizeMappedSeriesFunc    = organize.OrganizeMappedSeries
 	organizeMovieFunc           = organize.OrganizeMovie
-	verifyMappedLibraryFunc     = verify.VerifyMappedLibrary
+	verifyMappedLibraryFunc     = lib.VerifyMappedLibrary
 	promoteCandidateFunc        = promoteCandidate
 	replaceCandidateFunc        = replaceCandidate
 	mergeCandidateFunc          = mergeCandidate
@@ -67,7 +64,7 @@ func recordHistory(jobPath, task, detail string) error {
 	return err
 }
 
-func collisionPayload(entries []subtitles.Collision) []any {
+func collisionPayload(entries []lib.Collision) []any {
 	out := make([]any, 0, len(entries))
 	for _, entry := range entries {
 		out = append(out, output.Obj(
@@ -79,7 +76,7 @@ func collisionPayload(entries []subtitles.Collision) []any {
 	return out
 }
 
-func localeNotePayload(entries []subtitles.LocaleNote) []any {
+func localeNotePayload(entries []lib.LocaleNote) []any {
 	out := make([]any, 0, len(entries))
 	for _, entry := range entries {
 		out = append(out, output.Obj("video", entry.Video, "note", entry.Note))
@@ -95,7 +92,7 @@ func stateEntriesPayload(entries []organize.SubtitleStateEntry) []any {
 	return out
 }
 
-func subtitlesCommandPayload(result subtitles.MappedSubtitleResult) output.Object {
+func subtitlesCommandPayload(result lib.MappedSubtitleResult) output.Object {
 	return output.Obj(
 		"placed", pairsPayload(result.Placed),
 		"skipped", stringsPayload(result.Skipped),

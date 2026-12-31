@@ -1,5 +1,5 @@
-// Package mapping ports media_curator/mapping.py: validated episode maps.
-package mapping
+// Package mapping ports media_curator/py: validated episode maps.
+package library
 
 import (
 	"fmt"
@@ -11,7 +11,7 @@ import (
 	"github.com/markmybytes/media-curator/internal/output"
 )
 
-// MappingError mirrors mapping.MappingError.
+// MappingError mirrors MappingError.
 type MappingError struct{ Message string }
 
 func (e *MappingError) Error() string { return e.Message }

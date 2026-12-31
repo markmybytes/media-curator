@@ -1,4 +1,4 @@
-package mapping
+package library
 
 import (
 	"fmt"

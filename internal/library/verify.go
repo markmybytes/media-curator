@@ -1,5 +1,5 @@
 // Package verify ports media_curator/verification.py.
-package verify
+package library
 
 import (
 	"encoding/xml"
@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/markmybytes/media-curator/internal/fileops"
-	"github.com/markmybytes/media-curator/internal/mapping"
 	"github.com/markmybytes/media-curator/internal/output"
 )
 
@@ -100,7 +99,7 @@ func reprPtr(value *string) string {
 }
 
 // VerifyMappedLibrary checks expected videos and NFO contents in one series root.
-func VerifyMappedLibrary(candidateRoot string, episodeMap *mapping.EpisodeMap) VerificationResult {
+func VerifyMappedLibrary(candidateRoot string, episodeMap *EpisodeMap) VerificationResult {
 	candidateRoot = fileops.Resolve(candidateRoot)
 	result := VerificationResult{}
 	for _, episode := range episodeMap.Episodes {

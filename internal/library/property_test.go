@@ -1,4 +1,4 @@
-package subtitles_test
+package library
 
 import (
 	"encoding/json"
@@ -10,8 +10,6 @@ import (
 	"testing"
 
 	"github.com/markmybytes/media-curator/internal/fileops"
-	"github.com/markmybytes/media-curator/internal/mapping"
-	"github.com/markmybytes/media-curator/internal/subtitles"
 )
 
 func randText(rng *rand.Rand, alphabet string, minLen, maxLen int) string {
@@ -28,7 +26,7 @@ func TestNormalizeLocaleTokenTotal(t *testing.T) {
 	alphabet := "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_繁簡"
 	for i := 0; i < 200; i++ {
 		token := randText(rng, alphabet, 1, 10)
-		result := subtitles.NormalizeLocaleToken(token)
+		result := NormalizeLocaleToken(token)
 		if result == "" {
 			t.Fatalf("empty normalization for %q", token)
 		}
@@ -46,7 +44,7 @@ func TestNormalizedSubtitleNameSafe(t *testing.T) {
 		videoStem := randText(rng, safe, 1, 8)
 		lang := langs[rng.Intn(len(langs))]
 		subtitle := filepath.Join("staging", "S"+base+ext)
-		name, notes := subtitles.NormalizedSubtitleNameWithNotes(subtitle, videoStem, lang)
+		name, notes := NormalizedSubtitleNameWithNotes(subtitle, videoStem, lang)
 		if name == "" || !strings.HasSuffix(name, strings.ToLower(ext)) ||
 			strings.Contains(name, "/") || strings.Contains(name, "\\") || notes == nil {
 			t.Fatalf("unsafe name %q notes=%v (base=%q stem=%q)", name, notes, base, videoStem)
@@ -60,7 +58,7 @@ func TestExplicitRegionalNeverCollapses(t *testing.T) {
 			for _, left := range []string{"", " ", "\t"} {
 				for _, right := range []string{"", " ", "\t"} {
 					token := left + cased + right
-					if got := subtitles.NormalizeLocaleToken(token); got != tag {
+					if got := NormalizeLocaleToken(token); got != tag {
 						t.Fatalf("NormalizeLocaleToken(%q) = %q want %q", token, got, tag)
 					}
 				}
@@ -90,7 +88,7 @@ func TestChineseFamilyClosure(t *testing.T) {
 		for j := 0; j < n; j++ {
 			tokens = append(tokens, zhTokens[rng.Intn(len(zhTokens))])
 		}
-		tag, notes := subtitles.ResolveSubtitleLocale(tokens, &zh)
+		tag, notes := ResolveSubtitleLocale(tokens, &zh)
 		if !canonical[tag] || !reflect.DeepEqual(notes, []string{"native_only_possible_sdh"}) {
 			t.Fatalf("tokens %v -> %q %v", tokens, tag, notes)
 		}
@@ -106,7 +104,7 @@ func TestChineseFamilyClosure(t *testing.T) {
 		for j := 0; j < otherCount; j++ {
 			tokens = append(tokens, nonNative[rng.Intn(len(nonNative))])
 		}
-		tag, notes := subtitles.ResolveSubtitleLocale(tokens, &zh)
+		tag, notes := ResolveSubtitleLocale(tokens, &zh)
 		if canonical[tag] || notes == nil {
 			t.Fatalf("tokens %v -> %q %v", tokens, tag, notes)
 		}
@@ -142,7 +140,7 @@ func TestLanguageTokenRightmostRoundTrip(t *testing.T) {
 		videoStem := "Show - 01 " + randText(rng, "abcdefghijklmnopqrstuvwxyz ", 0, 8)
 		ext := []string{".srt", ".SRT", ".ass"}[rng.Intn(3)]
 		subtitle := filepath.Join("staging", videoStem+"."+strings.Join(tokens, ".")+ext)
-		name, _ := subtitles.NormalizedSubtitleNameWithNotes(subtitle, videoStem, langs[rng.Intn(len(langs))])
+		name, _ := NormalizedSubtitleNameWithNotes(subtitle, videoStem, langs[rng.Intn(len(langs))])
 		stem := fileops.Stem(name)
 		stemTokens := make([]string, 0)
 		for _, token := range strings.Split(stem, ".") {
@@ -150,18 +148,18 @@ func TestLanguageTokenRightmostRoundTrip(t *testing.T) {
 				stemTokens = append(stemTokens, token)
 			}
 		}
-		for len(stemTokens) > 0 && subtitles.FlagTokens[strings.ToLower(stemTokens[len(stemTokens)-1])] {
+		for len(stemTokens) > 0 && FlagTokens[strings.ToLower(stemTokens[len(stemTokens)-1])] {
 			stemTokens = stemTokens[:len(stemTokens)-1]
 		}
 		recognized := false
 		for _, token := range stemTokens {
-			if subtitles.IsRecognizedLanguageToken(token) {
+			if IsRecognizedLanguageToken(token) {
 				recognized = true
 			}
 		}
 		if recognized {
 			last := stemTokens[len(stemTokens)-1]
-			if !subtitles.IsRecognizedLanguageToken(last) || subtitles.NormalizeLocaleToken(last) != last {
+			if !IsRecognizedLanguageToken(last) || NormalizeLocaleToken(last) != last {
 				t.Fatalf("name %q tokens %v last %q", name, stemTokens, last)
 			}
 		}
@@ -186,13 +184,13 @@ func TestMappingRangeInvariants(t *testing.T) {
 			}
 			episodes = append(episodes, entry)
 		}
-		_, err := mapping.FromDict(map[string]any{
+		_, err := FromDict(map[string]any{
 			"series": map[string]any{"title": "Show"}, "episodes": episodes,
 		})
 		if err != nil {
 			continue
 		}
-		m, _ := mapping.FromDict(map[string]any{
+		m, _ := FromDict(map[string]any{
 			"series": map[string]any{"title": "Show"}, "episodes": episodes,
 		})
 		bySeason := map[int64][][2]int64{}
@@ -230,7 +228,7 @@ func TestMappingRangeInvariants(t *testing.T) {
 			map[string]any{"file": "Show - 01.mkv", "season": season, "episode": start, "episode_end": start + width, "title": "Batch one"},
 			map[string]any{"file": "Show - 02.mkv", "season": season, "episode": start + 1, "episode_end": start + 1 + extra, "title": "Batch two"},
 		}
-		_, err := mapping.FromDict(map[string]any{"series": map[string]any{"title": "Show"}, "episodes": episodes})
+		_, err := FromDict(map[string]any{"series": map[string]any{"title": "Show"}, "episodes": episodes})
 		if err == nil || !strings.Contains(err.Error(), "overlap") {
 			t.Fatalf("forced overlap not rejected: %v", err)
 		}
@@ -369,7 +367,7 @@ func TestResolvePlanSafety(t *testing.T) {
 			}
 			entries = append(entries, map[string]any{"file": file, "to": "a.eng.b.srt"})
 		}
-		result := subtitles.ApplySubtitleRenames(staging, entries, false)
+		result := ApplySubtitleRenames(staging, entries, false)
 		after := snapshot(staging)
 		if len(result.Errors) > 0 {
 			if len(result.Renamed) != 0 || !reflect.DeepEqual(after, before) {

@@ -1,5 +1,5 @@
 // Package nfo ports media_curator/features/nfo/api.py.
-package nfo
+package library
 
 import (
 	"fmt"
@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/markmybytes/media-curator/internal/fileops"
-	"github.com/markmybytes/media-curator/internal/mapping"
 )
 
 // NFOConfig configures sequential NFO generation.
@@ -126,7 +125,7 @@ func writeAtomic(path, content string) error {
 }
 
 // WriteEpisodeNFO writes one episode NFO and reports the action taken.
-func WriteEpisodeNFO(video string, episode mapping.EpisodeMapping, dryRun, force bool) (string, error) {
+func WriteEpisodeNFO(video string, episode EpisodeMapping, dryRun, force bool) (string, error) {
 	if !fileops.IsFile(video) {
 		return "", fmt.Errorf("%s", video)
 	}
@@ -148,7 +147,7 @@ func WriteEpisodeNFO(video string, episode mapping.EpisodeMapping, dryRun, force
 }
 
 // GenerateMappedEpisodeNFOS generates one authoritative NFO per mapped video.
-func GenerateMappedEpisodeNFOS(root string, episodeMap *mapping.EpisodeMap, dryRun, force bool) MappedNFOResult {
+func GenerateMappedEpisodeNFOS(root string, episodeMap *EpisodeMap, dryRun, force bool) MappedNFOResult {
 	root = fileops.Resolve(root)
 	result := MappedNFOResult{}
 	for _, episode := range episodeMap.Episodes {

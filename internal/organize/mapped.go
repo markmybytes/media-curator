@@ -6,27 +6,25 @@ import (
 	"strings"
 
 	"github.com/markmybytes/media-curator/internal/fileops"
-	"github.com/markmybytes/media-curator/internal/mapping"
+	lib "github.com/markmybytes/media-curator/internal/library"
 	"github.com/markmybytes/media-curator/internal/media"
-	"github.com/markmybytes/media-curator/internal/nfo"
-	"github.com/markmybytes/media-curator/internal/subtitles"
 )
 
 // PlaceEpisodeSubtitlesFunc is a test hook for place_episode_subtitles.
-var PlaceEpisodeSubtitlesFunc = subtitles.PlaceEpisodeSubtitles
+var PlaceEpisodeSubtitlesFunc = lib.PlaceEpisodeSubtitles
 
 // MappedOrganizeResult is the result of mapping-aware media placement.
 type MappedOrganizeResult struct {
-	FilesPlaced         []fileops.Pair                 `json:"files_placed"`
-	Subtitles           subtitles.MappedSubtitleResult `json:"subtitles"`
-	NFOs                nfo.MappedNFOResult            `json:"nfos"`
-	Errors              []string                       `json:"errors"`
-	Extras              []fileops.Pair                 `json:"extras"`
-	SeriesRoot          *string                        `json:"series_root"`
-	AlreadyPlaced       []fileops.Pair                 `json:"already_placed"`
-	SubtitleStates      []SubtitleStateEntry           `json:"subtitle_states"`
-	SubtitleCollisions  []subtitles.Collision          `json:"subtitle_collisions"`
-	SubtitleLocaleNotes []subtitles.LocaleNote         `json:"subtitle_locale_notes"`
+	FilesPlaced         []fileops.Pair           `json:"files_placed"`
+	Subtitles           lib.MappedSubtitleResult `json:"subtitles"`
+	NFOs                lib.MappedNFOResult      `json:"nfos"`
+	Errors              []string                 `json:"errors"`
+	Extras              []fileops.Pair           `json:"extras"`
+	SeriesRoot          *string                  `json:"series_root"`
+	AlreadyPlaced       []fileops.Pair           `json:"already_placed"`
+	SubtitleStates      []SubtitleStateEntry     `json:"subtitle_states"`
+	SubtitleCollisions  []lib.Collision          `json:"subtitle_collisions"`
+	SubtitleLocaleNotes []lib.LocaleNote         `json:"subtitle_locale_notes"`
 }
 
 // MappedSeriesOptions configures organize_mapped_series.
@@ -50,10 +48,10 @@ func NewMappedSeriesOptions() MappedSeriesOptions {
 type placedEpisode struct {
 	source      string
 	destination string
-	episode     mapping.EpisodeMapping
+	episode     lib.EpisodeMapping
 }
 
-func unmappedVideoErrors(sourceRoot string, episodeMap *mapping.EpisodeMap) []string {
+func unmappedVideoErrors(sourceRoot string, episodeMap *lib.EpisodeMap) []string {
 	mapped := map[string]bool{}
 	for _, episode := range episodeMap.Episodes {
 		mapped[fileops.Resolve(filepath.Join(sourceRoot, filepath.FromSlash(episode.File)))] = true
@@ -94,8 +92,8 @@ func validateVideo(source string) (string, error) {
 	return "", nil
 }
 
-func planEpisodes(sourceRoot, libraryRoot string, episodeMap *mapping.EpisodeMap) (planned, alreadyPlaced []placedEpisode, errors []string) {
-	seriesName, err := mapping.SeriesDirectoryName(episodeMap.Series)
+func planEpisodes(sourceRoot, libraryRoot string, episodeMap *lib.EpisodeMap) (planned, alreadyPlaced []placedEpisode, errors []string) {
+	seriesName, err := lib.SeriesDirectoryName(episodeMap.Series)
 	if err != nil {
 		return nil, nil, []string{err.Error()}
 	}
@@ -142,7 +140,7 @@ func planEpisodes(sourceRoot, libraryRoot string, episodeMap *mapping.EpisodeMap
 	return planned, alreadyPlaced, errors
 }
 
-func recordNFOAction(result *nfo.MappedNFOResult, video, action string) {
+func recordNFOAction(result *lib.MappedNFOResult, video, action string) {
 	nfoPath := fileops.WithSuffix(video, ".nfo")
 	switch action {
 	case "created":
@@ -154,7 +152,7 @@ func recordNFOAction(result *nfo.MappedNFOResult, video, action string) {
 	}
 }
 
-func placeNFO(video string, episode mapping.EpisodeMapping, dryRun, force bool) (string, error) {
+func placeNFO(video string, episode lib.EpisodeMapping, dryRun, force bool) (string, error) {
 	if dryRun {
 		nfoPath := fileops.WithSuffix(video, ".nfo")
 		if fileops.Exists(nfoPath) && !force {
@@ -165,7 +163,7 @@ func placeNFO(video string, episode mapping.EpisodeMapping, dryRun, force bool) 
 		}
 		return "created", nil
 	}
-	return nfo.WriteEpisodeNFO(video, episode, dryRun, force)
+	return lib.WriteEpisodeNFO(video, episode, dryRun, force)
 }
 
 func episodeSubtitleState(item placedEpisode, subtitleDestinations []string) SubtitleStateEntry {
@@ -220,7 +218,7 @@ func archiveExtras(sourceRoot, seriesDir string, placed []placedEpisode, subtitl
 		if media.IsSubtitleCandidate(path) {
 			paired := false
 			for stem := range stemsByParent[filepath.Dir(path)] {
-				if subtitles.PairsWithStem(path, stem) {
+				if lib.PairsWithStem(path, stem) {
 					paired = true
 					break
 				}
@@ -249,17 +247,17 @@ func archiveExtras(sourceRoot, seriesDir string, placed []placedEpisode, subtitl
 	return extras, errors
 }
 
-func extendSubtitles(target *subtitles.MappedSubtitleResult, source subtitles.MappedSubtitleResult) {
+func extendSubtitles(target *lib.MappedSubtitleResult, source lib.MappedSubtitleResult) {
 	target.Placed = append(target.Placed, source.Placed...)
 	target.Errors = append(target.Errors, source.Errors...)
 	target.Unpaired = append(target.Unpaired, source.Unpaired...)
 }
 
 // OrganizeMappedSeries places mapped episodes and authoritative NFO files.
-func OrganizeMappedSeries(sourceRoot, libraryRoot string, episodeMap *mapping.EpisodeMap, opts MappedSeriesOptions) MappedOrganizeResult {
+func OrganizeMappedSeries(sourceRoot, libraryRoot string, episodeMap *lib.EpisodeMap, opts MappedSeriesOptions) MappedOrganizeResult {
 	sourceRoot = fileops.Resolve(sourceRoot)
 	libraryRoot = fileops.Resolve(libraryRoot)
-	seriesName, seriesErr := mapping.SeriesDirectoryName(episodeMap.Series)
+	seriesName, seriesErr := lib.SeriesDirectoryName(episodeMap.Series)
 	if seriesErr != nil {
 		return MappedOrganizeResult{Errors: []string{seriesErr.Error()}}
 	}
@@ -269,8 +267,8 @@ func OrganizeMappedSeries(sourceRoot, libraryRoot string, episodeMap *mapping.Ep
 	if originalLanguage != nil && *originalLanguage == "" {
 		originalLanguage = nil
 	}
-	subResult := subtitles.MappedSubtitleResult{}
-	nfos := nfo.MappedNFOResult{}
+	subResult := lib.MappedSubtitleResult{}
+	nfos := lib.MappedNFOResult{}
 
 	if partErrors := PartialStagingErrors(sourceRoot); len(partErrors) > 0 {
 		return MappedOrganizeResult{Errors: partErrors, SeriesRoot: seriesRootPtr, Subtitles: subResult, NFOs: nfos}
@@ -292,10 +290,10 @@ func OrganizeMappedSeries(sourceRoot, libraryRoot string, episodeMap *mapping.Ep
 	var placed []placedEpisode
 	var repairedPairs []fileops.Pair
 	var subtitleStates []SubtitleStateEntry
-	var collisions []subtitles.Collision
-	var localeNotes []subtitles.LocaleNote
+	var collisions []lib.Collision
+	var localeNotes []lib.LocaleNote
 
-	placeSubtitleOpts := subtitles.PlaceSubtitleOptions{
+	placeSubtitleOpts := lib.PlaceSubtitleOptions{
 		DryRun:           opts.DryRun,
 		TransferMode:     mode,
 		OriginalLanguage: originalLanguage,

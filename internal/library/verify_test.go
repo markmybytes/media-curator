@@ -1,4 +1,4 @@
-package verify
+package library_test
 
 import (
 	"os"
@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/markmybytes/media-curator/internal/mapping"
+	lib "github.com/markmybytes/media-curator/internal/library"
 	"github.com/markmybytes/media-curator/internal/organize"
 )
 
-func episodeMap(episodeEnd *int64) *mapping.EpisodeMap {
+func episodeMap(episodeEnd *int64) *lib.EpisodeMap {
 	episode := map[string]any{
 		"file": "Show - 01.mkv", "season": 2, "episode": 3, "title": "Episode", "tmdb_episode_id": 456,
 	}
@@ -21,7 +21,7 @@ func episodeMap(episodeEnd *int64) *mapping.EpisodeMap {
 		"series":   map[string]any{"title": "Show", "year": 2026, "tmdb_id": 123},
 		"episodes": []any{episode},
 	}
-	m, err := mapping.FromDict(value)
+	m, err := lib.FromDict(value)
 	if err != nil {
 		panic(err)
 	}
@@ -36,9 +36,9 @@ func TestVerifyOrganizedLibrary(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(source, "Show - 01.mkv"), []byte("media"), 0o666)
 	m := episodeMap(nil)
 	organize.OrganizeMappedSeries(source, library, m, organize.NewMappedSeriesOptions())
-	seriesName, _ := mapping.SeriesDirectoryName(m.Series)
+	seriesName, _ := lib.SeriesDirectoryName(m.Series)
 	candidate := filepath.Join(library, seriesName)
-	result := VerifyMappedLibrary(candidate, m)
+	result := lib.VerifyMappedLibrary(candidate, m)
 	if len(result.Errors) != 0 || len(result.Checked) != 1 {
 		t.Fatalf("result = %+v", result)
 	}
@@ -56,8 +56,8 @@ func TestVerifyDetectsWrittenNFO(t *testing.T) {
 	_ = os.WriteFile(nfo, []byte(
 		"<episodedetails><title>Episode</title><season>2</season>"+
 			`<episode>99</episode><uniqueid type="tmdb">456</uniqueid></episodedetails>`), 0o666)
-	seriesName, _ := mapping.SeriesDirectoryName(m.Series)
-	result := VerifyMappedLibrary(filepath.Join(library, seriesName), m)
+	seriesName, _ := lib.SeriesDirectoryName(m.Series)
+	result := lib.VerifyMappedLibrary(filepath.Join(library, seriesName), m)
 	found := false
 	for _, err := range result.Errors {
 		if strings.Contains(err, "episode='99'") {
@@ -92,23 +92,23 @@ func TestVerifyEpisodeEndCases(t *testing.T) {
 	four := int64(4)
 	candidate := filepath.Join(dir, "Show (2026) [tmdbid-123]")
 	writeNFO(t, candidate, nfoBody("4"))
-	if result := VerifyMappedLibrary(candidate, episodeMap(&four)); len(result.Errors) != 0 {
+	if result := lib.VerifyMappedLibrary(candidate, episodeMap(&four)); len(result.Errors) != 0 {
 		t.Fatalf("matching errors = %v", result.Errors)
 	}
 	writeNFO(t, candidate, nfoBody("5"))
-	if result := VerifyMappedLibrary(candidate, episodeMap(&four)); !contains(result.Errors, "episodenumberend=5") {
+	if result := lib.VerifyMappedLibrary(candidate, episodeMap(&four)); !contains(result.Errors, "episodenumberend=5") {
 		t.Fatalf("mismatch errors = %v", result.Errors)
 	}
 	writeNFO(t, candidate, nfoBody(""))
-	if result := VerifyMappedLibrary(candidate, episodeMap(&four)); !contains(result.Errors, "episodenumberend missing") {
+	if result := lib.VerifyMappedLibrary(candidate, episodeMap(&four)); !contains(result.Errors, "episodenumberend missing") {
 		t.Fatalf("missing errors = %v", result.Errors)
 	}
 	writeNFO(t, candidate, nfoBody("four"))
-	if result := VerifyMappedLibrary(candidate, episodeMap(&four)); !contains(result.Errors, "expected integer") {
+	if result := lib.VerifyMappedLibrary(candidate, episodeMap(&four)); !contains(result.Errors, "expected integer") {
 		t.Fatalf("non-int errors = %v", result.Errors)
 	}
 	writeNFO(t, candidate, nfoBody("4"))
-	if result := VerifyMappedLibrary(candidate, episodeMap(nil)); !contains(result.Errors, "expected no tag") {
+	if result := lib.VerifyMappedLibrary(candidate, episodeMap(nil)); !contains(result.Errors, "expected no tag") {
 		t.Fatalf("unexpected errors = %v", result.Errors)
 	}
 }

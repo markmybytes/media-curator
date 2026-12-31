@@ -1,5 +1,5 @@
 // Package subtitles ports media_curator/features/subtitles/*.
-package subtitles
+package library
 
 import (
 	"path/filepath"
