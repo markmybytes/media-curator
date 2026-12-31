@@ -1,4 +1,4 @@
-package staging
+package library
 
 import (
 	"os"

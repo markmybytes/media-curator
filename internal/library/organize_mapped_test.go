@@ -1,4 +1,4 @@
-package organize
+package library
 
 import (
 	"os"
@@ -8,11 +8,10 @@ import (
 	"testing"
 
 	"github.com/markmybytes/media-curator/internal/fileops"
-	lib "github.com/markmybytes/media-curator/internal/library"
 	"github.com/markmybytes/media-curator/internal/media"
 )
 
-func mapFor(t *testing.T, season, episode int, file string, seriesExtra map[string]any) *lib.EpisodeMap {
+func mapFor(t *testing.T, season, episode int, file string, seriesExtra map[string]any) *EpisodeMap {
 	t.Helper()
 	series := map[string]any{"title": "Show", "year": 2026, "tmdb_id": 123}
 	for k, v := range seriesExtra {
@@ -24,7 +23,7 @@ func mapFor(t *testing.T, season, episode int, file string, seriesExtra map[stri
 			map[string]any{"file": file, "season": season, "episode": episode, "title": "Episode"},
 		},
 	}
-	m, err := lib.FromDict(value)
+	m, err := FromDict(value)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -380,7 +379,7 @@ func TestMappedCasefoldConflicts(t *testing.T) {
 			map[string]any{"file": "show - 01.mkv", "season": 2, "episode": 4, "title": "B"},
 		},
 	}
-	m, err := lib.FromDict(value)
+	m, err := FromDict(value)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -463,10 +462,10 @@ func TestMappedSubtitleStatesAndLocalePassing(t *testing.T) {
 		_ = os.MkdirAll(sourceRoot, 0o777)
 		writeFile(t, filepath.Join(sourceRoot, "Show - 01.mkv"), "media")
 		var seen []*string
-		PlaceEpisodeSubtitlesFunc = func(sourceVideo, destinationVideo string, opts lib.PlaceSubtitleOptions) lib.MappedSubtitleResult {
+		PlaceEpisodeSubtitlesFunc = func(sourceVideo, destinationVideo string, opts PlaceSubtitleOptions) MappedSubtitleResult {
 			seen = append(seen, opts.OriginalLanguage)
-			return lib.MappedSubtitleResult{
-				SubtitleCollisions: []lib.Collision{{Video: "v", Sources: []string{"a", "b"}, Normalized: "n"}},
+			return MappedSubtitleResult{
+				SubtitleCollisions: []Collision{{Video: "v", Sources: []string{"a", "b"}, Normalized: "n"}},
 			}
 		}
 		result = OrganizeMappedSeries(sourceRoot, libraryRoot, mapFor(t, 2, 3, "Show - 01.mkv", tc.extra), NewMappedSeriesOptions())
@@ -561,7 +560,7 @@ func TestMappedZhBilingualAndNotesAndCollisionsAndLoneVobsub(t *testing.T) {
 		"series":   map[string]any{"title": "Show", "year": 2026, "tmdb_id": 123},
 		"episodes": []any{map[string]any{"file": "Show - 01.mkv", "season": 1, "episode": 1, "title": "One"}},
 	}
-	m, err := lib.FromDict(value)
+	m, err := FromDict(value)
 	if err != nil {
 		t.Fatal(err)
 	}

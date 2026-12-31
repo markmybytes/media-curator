@@ -1,4 +1,4 @@
-package organize
+package library
 
 import (
 	"os"

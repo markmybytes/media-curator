@@ -235,20 +235,6 @@ func TestMappingRangeInvariants(t *testing.T) {
 	}
 }
 
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	digits := ""
-	for n > 0 {
-		digits = string(rune('0'+n%10)) + digits
-		n /= 10
-	}
-	return digits
-}
-
-func strPtr(s string) *string { return &s }
-
 func TestFolderNameErrorTotalAndRejects(t *testing.T) {
 	devices := []string{"CON", "PRN", "AUX", "NUL"}
 	for i := 1; i <= 9; i++ {

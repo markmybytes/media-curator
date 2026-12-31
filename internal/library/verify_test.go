@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	lib "github.com/markmybytes/media-curator/internal/library"
-	"github.com/markmybytes/media-curator/internal/organize"
 )
 
 func episodeMap(episodeEnd *int64) *lib.EpisodeMap {
@@ -35,7 +34,7 @@ func TestVerifyOrganizedLibrary(t *testing.T) {
 	_ = os.MkdirAll(source, 0o777)
 	_ = os.WriteFile(filepath.Join(source, "Show - 01.mkv"), []byte("media"), 0o666)
 	m := episodeMap(nil)
-	organize.OrganizeMappedSeries(source, library, m, organize.NewMappedSeriesOptions())
+	lib.OrganizeMappedSeries(source, library, m, lib.NewMappedSeriesOptions())
 	seriesName, _ := lib.SeriesDirectoryName(m.Series)
 	candidate := filepath.Join(library, seriesName)
 	result := lib.VerifyMappedLibrary(candidate, m)
@@ -51,7 +50,7 @@ func TestVerifyDetectsWrittenNFO(t *testing.T) {
 	_ = os.MkdirAll(source, 0o777)
 	_ = os.WriteFile(filepath.Join(source, "Show - 01.mkv"), []byte("media"), 0o666)
 	m := episodeMap(nil)
-	organize.OrganizeMappedSeries(source, library, m, organize.NewMappedSeriesOptions())
+	lib.OrganizeMappedSeries(source, library, m, lib.NewMappedSeriesOptions())
 	nfo := filepath.Join(library, "Show (2026) [tmdbid-123]", "Season 02", "Show - 01.nfo")
 	_ = os.WriteFile(nfo, []byte(
 		"<episodedetails><title>Episode</title><season>2</season>"+

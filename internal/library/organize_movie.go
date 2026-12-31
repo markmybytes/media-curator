@@ -1,5 +1,5 @@
 // Package organize ports media_curator/features/organize/*.
-package organize
+package library
 
 import (
 	"fmt"
@@ -10,10 +10,8 @@ import (
 	"strings"
 
 	"github.com/markmybytes/media-curator/internal/fileops"
-	lib "github.com/markmybytes/media-curator/internal/library"
 	"github.com/markmybytes/media-curator/internal/media"
 	"github.com/markmybytes/media-curator/internal/output"
-	"github.com/markmybytes/media-curator/internal/staging"
 )
 
 const (
@@ -43,8 +41,8 @@ type MovieOrganizeResult struct {
 	SubtitleErrors      []string             `json:"subtitle_errors"`
 	MovieRoot           *string              `json:"movie_root"`
 	SubtitleStates      []SubtitleStateEntry `json:"subtitle_states"`
-	SubtitleCollisions  []lib.Collision      `json:"subtitle_collisions"`
-	SubtitleLocaleNotes []lib.LocaleNote     `json:"subtitle_locale_notes"`
+	SubtitleCollisions  []Collision          `json:"subtitle_collisions"`
+	SubtitleLocaleNotes []LocaleNote         `json:"subtitle_locale_notes"`
 	ExtraVideos         []string             `json:"extra_videos"`
 }
 
@@ -64,12 +62,12 @@ func NewMovieOptions() MovieOptions {
 func PartialStagingErrors(sourceRoot string) []string {
 	var errors []string
 	for _, path := range fileops.WalkFiles(sourceRoot) {
-		if staging.IsPartFile(path) {
+		if IsPartFile(path) {
 			rel, ok := fileops.RelativeTo(sourceRoot, path)
 			if !ok {
 				continue
 			}
-			errors = append(errors, staging.PartFileBlockError(rel))
+			errors = append(errors, PartFileBlockError(rel))
 		}
 	}
 	return errors
@@ -81,7 +79,7 @@ func HasSubtitleSidecar(video string, subtitleDestinations []string) bool {
 	videoParent := filepath.Dir(video)
 	videoStem := fileops.Stem(filepath.Base(video))
 	for _, destination := range subtitleDestinations {
-		if filepath.Dir(destination) == videoParent && lib.PairsWithStem(destination, videoStem) {
+		if filepath.Dir(destination) == videoParent && PairsWithStem(destination, videoStem) {
 			return true
 		}
 	}
@@ -89,7 +87,7 @@ func HasSubtitleSidecar(video string, subtitleDestinations []string) bool {
 		return false
 	}
 	for _, entry := range fileops.ListDir(videoParent) {
-		if fileops.IsFile(entry) && media.IsSubtitleCandidate(entry) && lib.PairsWithStem(entry, videoStem) {
+		if fileops.IsFile(entry) && media.IsSubtitleCandidate(entry) && PairsWithStem(entry, videoStem) {
 			return true
 		}
 	}
@@ -257,14 +255,14 @@ func OrganizeMovie(sourceRoot, libraryRoot, folderName string, opts MovieOptions
 	videoStem := fileops.Stem(filepath.Base(video))
 	var paired []pairedSubtitle
 	for _, subtitle := range subs {
-		if !lib.PairsWithStem(subtitle, videoStem) {
+		if !PairsWithStem(subtitle, videoStem) {
 			result.SubtitlesUnpaired = append(result.SubtitlesUnpaired, subtitle)
 			continue
 		}
-		name, notes := lib.NormalizedSubtitleNameWithNotes(subtitle, videoStem, nil)
+		name, notes := NormalizedSubtitleNameWithNotes(subtitle, videoStem, nil)
 		paired = append(paired, pairedSubtitle{subtitle: subtitle, name: name})
 		for _, note := range notes {
-			entry := lib.LocaleNote{Video: destinationVideo, Note: note}
+			entry := LocaleNote{Video: destinationVideo, Note: note}
 			found := false
 			for _, existing := range result.SubtitleLocaleNotes {
 				if existing == entry {
@@ -289,7 +287,7 @@ func OrganizeMovie(sourceRoot, libraryRoot, folderName string, opts MovieOptions
 	for _, name := range names {
 		sources := sourcesByName[name]
 		if len(sources) > 1 {
-			result.SubtitleCollisions = append(result.SubtitleCollisions, lib.Collision{
+			result.SubtitleCollisions = append(result.SubtitleCollisions, Collision{
 				Video: destinationVideo, Sources: append([]string{}, sources...), Normalized: name,
 			})
 		}

@@ -11,7 +11,7 @@ import (
 	"github.com/markmybytes/media-curator/internal/fileops"
 	lib "github.com/markmybytes/media-curator/internal/library"
 	"github.com/markmybytes/media-curator/internal/media"
-	"github.com/markmybytes/media-curator/internal/organize"
+
 	"github.com/markmybytes/media-curator/internal/output"
 	"github.com/markmybytes/media-curator/internal/qbittorrent"
 	statuspkg "github.com/markmybytes/media-curator/internal/status"
@@ -832,8 +832,8 @@ func TestStageBindAndJobFlow(t *testing.T) {
 		lang := "zh"
 		mapping := mappingSeries(t, base, &lang)
 		jobPath := writeJob(t, base, "bogus", nil)
-		swapValue(t, &organizeMappedSeriesFunc, func(source, library string, episodeMap *mappingEpisodeMap, opts organize.MappedSeriesOptions) organize.MappedOrganizeResult {
-			return organize.MappedOrganizeResult{}
+		swapValue(t, &organizeMappedSeriesFunc, func(source, library string, episodeMap *mappingEpisodeMap, opts lib.MappedSeriesOptions) lib.MappedOrganizeResult {
+			return lib.MappedOrganizeResult{}
 		})
 		code, _, stdout, _ := runCLI(t, []string{"task", "organize", "series", "s", "o", "--mapping", mapping, "--job", jobPath})
 		if code != 1 || !strings.Contains(stdout, "Unknown job stage") {
@@ -871,9 +871,9 @@ func TestOrganizeSubtitlesVerifyDeployCommands(t *testing.T) {
 		jobPath := writeJob(t, base, "download", nil)
 		var dryRun, forceNFO, generateNFO bool
 		seriesRoot := filepath.Join(base, "library", "Show (2026) [tmdbid-123]")
-		swapValue(t, &organizeMappedSeriesFunc, func(source, library string, episodeMap *mappingEpisodeMap, opts organize.MappedSeriesOptions) organize.MappedOrganizeResult {
+		swapValue(t, &organizeMappedSeriesFunc, func(source, library string, episodeMap *mappingEpisodeMap, opts lib.MappedSeriesOptions) lib.MappedOrganizeResult {
 			dryRun, forceNFO, generateNFO = opts.DryRun, opts.ForceNFO, opts.GenerateNFO
-			return organize.MappedOrganizeResult{SeriesRoot: &seriesRoot, Errors: []string{}}
+			return lib.MappedOrganizeResult{SeriesRoot: &seriesRoot, Errors: []string{}}
 		})
 		code, payload := runCLIPayloadMap(t, []string{"task", "organize", "series", "s", "o", "--mapping", mapping, "--job", jobPath, "--no-nfo", "--dry-run", "--force-nfo"})
 		if code != 0 {
@@ -888,9 +888,9 @@ func TestOrganizeSubtitlesVerifyDeployCommands(t *testing.T) {
 		// defaults enable nfo
 		base2 := setupCLITest(t)
 		jobPath2 := writeJob(t, base2, "download", nil)
-		swapValue(t, &organizeMappedSeriesFunc, func(source, library string, episodeMap *mappingEpisodeMap, opts organize.MappedSeriesOptions) organize.MappedOrganizeResult {
+		swapValue(t, &organizeMappedSeriesFunc, func(source, library string, episodeMap *mappingEpisodeMap, opts lib.MappedSeriesOptions) lib.MappedOrganizeResult {
 			generateNFO = opts.GenerateNFO
-			return organize.MappedOrganizeResult{}
+			return lib.MappedOrganizeResult{}
 		})
 		code, _ = runCLIPayloadMap(t, []string{"task", "organize", "series", "s", "o", "--mapping", mapping, "--job", jobPath2})
 		if code != 0 || generateNFO != true {
@@ -904,8 +904,8 @@ func TestOrganizeSubtitlesVerifyDeployCommands(t *testing.T) {
 		mapping := mappingSeries(t, base, &lang)
 		jobPath := writeJob(t, base, "download", nil)
 		seriesRoot := filepath.Join(base, "library", "Show (2026) [tmdbid-123]")
-		swapValue(t, &organizeMappedSeriesFunc, func(source, library string, episodeMap *mappingEpisodeMap, opts organize.MappedSeriesOptions) organize.MappedOrganizeResult {
-			return organize.MappedOrganizeResult{SeriesRoot: &seriesRoot}
+		swapValue(t, &organizeMappedSeriesFunc, func(source, library string, episodeMap *mappingEpisodeMap, opts lib.MappedSeriesOptions) lib.MappedOrganizeResult {
+			return lib.MappedOrganizeResult{SeriesRoot: &seriesRoot}
 		})
 		code, _ := runCLIPayloadMap(t, []string{"task", "organize", "series", "s", "o", "--mapping", mapping, "--job", jobPath})
 		if code != 0 {
@@ -927,8 +927,8 @@ func TestOrganizeSubtitlesVerifyDeployCommands(t *testing.T) {
 		}
 		// failure keeps job
 		jobPath2 := writeJob(t, base, "download", nil)
-		swapValue(t, &organizeMappedSeriesFunc, func(source, library string, episodeMap *mappingEpisodeMap, opts organize.MappedSeriesOptions) organize.MappedOrganizeResult {
-			return organize.MappedOrganizeResult{Errors: []string{"boom"}}
+		swapValue(t, &organizeMappedSeriesFunc, func(source, library string, episodeMap *mappingEpisodeMap, opts lib.MappedSeriesOptions) lib.MappedOrganizeResult {
+			return lib.MappedOrganizeResult{Errors: []string{"boom"}}
 		})
 		code, _ = runCLIPayloadMap(t, []string{"task", "organize", "series", "s", "o", "--mapping", mapping, "--job", jobPath2})
 		if code != 1 || readJSONMap(t, jobPath2)["stage"] != "download" {
@@ -936,8 +936,8 @@ func TestOrganizeSubtitlesVerifyDeployCommands(t *testing.T) {
 		}
 		// dry run keeps job
 		jobPath3 := writeJob(t, base, "download", nil)
-		swapValue(t, &organizeMappedSeriesFunc, func(source, library string, episodeMap *mappingEpisodeMap, opts organize.MappedSeriesOptions) organize.MappedOrganizeResult {
-			return organize.MappedOrganizeResult{}
+		swapValue(t, &organizeMappedSeriesFunc, func(source, library string, episodeMap *mappingEpisodeMap, opts lib.MappedSeriesOptions) lib.MappedOrganizeResult {
+			return lib.MappedOrganizeResult{}
 		})
 		code, _ = runCLIPayloadMap(t, []string{"task", "organize", "series", "s", "o", "--mapping", mapping, "--job", jobPath3, "--dry-run"})
 		if code != 0 || readJSONMap(t, jobPath3)["stage"] != "download" {
@@ -953,10 +953,10 @@ func TestOrganizeSubtitlesVerifyDeployCommands(t *testing.T) {
 		source := filepath.Join(base, "staging", "Show - 01.mkv")
 		destination := filepath.Join(base, "library", "Show", "Season 01", "Show - 01.mkv")
 		subtitle := filepath.Join(base, "staging", "Show - 01.cht.srt")
-		swapValue(t, &organizeMappedSeriesFunc, func(src, library string, episodeMap *mappingEpisodeMap, opts organize.MappedSeriesOptions) organize.MappedOrganizeResult {
-			return organize.MappedOrganizeResult{
+		swapValue(t, &organizeMappedSeriesFunc, func(src, library string, episodeMap *mappingEpisodeMap, opts lib.MappedSeriesOptions) lib.MappedOrganizeResult {
+			return lib.MappedOrganizeResult{
 				AlreadyPlaced:       []fileops.Pair{{Source: source, Destination: destination}},
-				SubtitleStates:      []organize.SubtitleStateEntry{{Path: destination, Label: "absent"}},
+				SubtitleStates:      []lib.SubtitleStateEntry{{Path: destination, Label: "absent"}},
 				SubtitleCollisions:  []lib.Collision{{Video: destination, Sources: []string{subtitle}, Normalized: "Show - 01.zh-hant.srt"}},
 				Subtitles:           lib.MappedSubtitleResult{},
 				NFOs:                lib.MappedNFOResult{},
@@ -986,9 +986,9 @@ func TestOrganizeSubtitlesVerifyDeployCommands(t *testing.T) {
 		jobPath := writeJob(t, base, "download", nil)
 		destination := filepath.Join(base, "library", "Movie (2026)", "Movie.mkv")
 		subtitle := filepath.Join(base, "staging", "Movie.cht.srt")
-		swapValue(t, &organizeMovieFunc, func(source, library, folderName string, opts organize.MovieOptions) organize.MovieOrganizeResult {
-			return organize.MovieOrganizeResult{
-				SubtitleStates: []organize.SubtitleStateEntry{{Path: destination, Label: "absent"}},
+		swapValue(t, &organizeMovieFunc, func(source, library, folderName string, opts lib.MovieOptions) lib.MovieOrganizeResult {
+			return lib.MovieOrganizeResult{
+				SubtitleStates: []lib.SubtitleStateEntry{{Path: destination, Label: "absent"}},
 				SubtitleCollisions: []lib.Collision{{
 					Video: destination, Sources: []string{subtitle}, Normalized: "Movie.zh-hant.srt",
 				}},
@@ -1014,8 +1014,8 @@ func TestOrganizeSubtitlesVerifyDeployCommands(t *testing.T) {
 		}
 		// unpaired exits one with subtitle payload, job kept
 		jobPath2 := writeJob(t, base, "download", nil)
-		swapValue(t, &organizeMovieFunc, func(source, library, folderName string, opts organize.MovieOptions) organize.MovieOrganizeResult {
-			return organize.MovieOrganizeResult{SubtitlesUnpaired: []string{filepath.Join(base, "orphan.srt")}}
+		swapValue(t, &organizeMovieFunc, func(source, library, folderName string, opts lib.MovieOptions) lib.MovieOrganizeResult {
+			return lib.MovieOrganizeResult{SubtitlesUnpaired: []string{filepath.Join(base, "orphan.srt")}}
 		})
 		code, payload = runCLIPayloadMap(t, []string{"task", "organize", "movie", "s", "l", "--folder-name", "Movie (2026)", "--job", jobPath2})
 		if code != 1 || !strings.Contains(jsonOf(t, getObj(payload, "subtitles")), "orphan.srt") {
@@ -1027,8 +1027,8 @@ func TestOrganizeSubtitlesVerifyDeployCommands(t *testing.T) {
 		// advances job with MovieRoot
 		jobPath3 := writeJob(t, base, "download", nil)
 		movieRoot := filepath.Join(base, "library", "Movie (2026)")
-		swapValue(t, &organizeMovieFunc, func(source, library, folderName string, opts organize.MovieOptions) organize.MovieOrganizeResult {
-			return organize.MovieOrganizeResult{MovieRoot: &movieRoot}
+		swapValue(t, &organizeMovieFunc, func(source, library, folderName string, opts lib.MovieOptions) lib.MovieOrganizeResult {
+			return lib.MovieOrganizeResult{MovieRoot: &movieRoot}
 		})
 		code, _ = runCLIPayloadMap(t, []string{"task", "organize", "movie", "s", "l", "--folder-name", "Movie (2026)", "--job", jobPath3})
 		if code != 0 {

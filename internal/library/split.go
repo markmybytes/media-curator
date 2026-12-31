@@ -1,5 +1,5 @@
-// Package split ports media_curator/features/split.py.
-package split
+// Package split ports media_curator/features/py.
+package library
 
 import (
 	"fmt"
@@ -129,14 +129,6 @@ func splitPlanToObject(plan SplitPlan) output.Object {
 		items = append(items, output.Obj("name", item.Name, "files", files))
 	}
 	return output.Obj("items", items)
-}
-
-func isObject(value any) bool {
-	switch value.(type) {
-	case output.Object, map[string]any:
-		return true
-	}
-	return false
 }
 
 func relativePath(value any, fieldName string) (string, error) {

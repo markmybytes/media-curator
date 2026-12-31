@@ -1,5 +1,5 @@
-// Package staging ports media_curator/features/staging.py.
-package staging
+// Package staging ports media_curator/features/py.
+package library
 
 import (
 	"fmt"

@@ -8,7 +8,7 @@ import (
 
 var unsafeComponent = regexp.MustCompile(`[<>:"/\\|?*\x00-\x1f]`)
 
-// SafeComponent mirrors organize.mapped._safe_component.
+// SafeComponent mirrors mapped._safe_component.
 func SafeComponent(value string) (string, error) {
 	cleaned := strings.Trim(unsafeComponent.ReplaceAllString(value, "_"), " .")
 	if cleaned == "" {
@@ -17,7 +17,7 @@ func SafeComponent(value string) (string, error) {
 	return cleaned, nil
 }
 
-// SeriesDirectoryName mirrors organize.mapped.series_directory_name.
+// SeriesDirectoryName mirrors mapped.series_directory_name.
 func SeriesDirectoryName(series SeriesIdentity) (string, error) {
 	title, err := SafeComponent(series.Title)
 	if err != nil {

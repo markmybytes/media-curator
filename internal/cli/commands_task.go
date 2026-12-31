@@ -13,10 +13,9 @@ import (
 	"github.com/markmybytes/media-curator/internal/job"
 	lib "github.com/markmybytes/media-curator/internal/library"
 	"github.com/markmybytes/media-curator/internal/media"
-	"github.com/markmybytes/media-curator/internal/organize"
+
 	"github.com/markmybytes/media-curator/internal/output"
-	"github.com/markmybytes/media-curator/internal/split"
-	"github.com/markmybytes/media-curator/internal/staging"
+
 	statuspkg "github.com/markmybytes/media-curator/internal/status"
 )
 
@@ -25,15 +24,15 @@ var (
 	syncStatusFunc              = statuspkg.SyncStatus
 	guardHostFunc               = job.GuardHost
 	loadMappingFunc             = lib.Load
-	loadSplitPlanFunc           = split.LoadSplitPlan
-	splitStagingFunc            = split.SplitStaging
-	stageCopyFunc               = staging.StageCopy
+	loadSplitPlanFunc           = lib.LoadSplitPlan
+	splitStagingFunc            = lib.SplitStaging
+	stageCopyFunc               = lib.StageCopy
 	placeStagedSubtitlesFunc    = lib.PlaceStagedSubtitles
 	placeMovieSubtitlesFunc     = lib.PlaceMovieSubtitles
 	applySubtitleRenamesFunc    = lib.ApplySubtitleRenames
 	generateMappedEpisodeNFOSFn = lib.GenerateMappedEpisodeNFOS
-	organizeMappedSeriesFunc    = organize.OrganizeMappedSeries
-	organizeMovieFunc           = organize.OrganizeMovie
+	organizeMappedSeriesFunc    = lib.OrganizeMappedSeries
+	organizeMovieFunc           = lib.OrganizeMovie
 	verifyMappedLibraryFunc     = lib.VerifyMappedLibrary
 	promoteCandidateFunc        = promoteCandidate
 	replaceCandidateFunc        = replaceCandidate
@@ -84,7 +83,7 @@ func localeNotePayload(entries []lib.LocaleNote) []any {
 	return out
 }
 
-func stateEntriesPayload(entries []organize.SubtitleStateEntry) []any {
+func stateEntriesPayload(entries []lib.SubtitleStateEntry) []any {
 	out := make([]any, 0, len(entries))
 	for _, entry := range entries {
 		out = append(out, output.Obj("path", entry.Path, "state", entry.Label))
@@ -247,7 +246,7 @@ func (a *app) taskStageCmd() *cobra.Command {
 			if _, err := job.EnsureRoot(state, "staging_root", stagingRoot); err != nil {
 				return 0, err
 			}
-			result := stageCopyFunc(sourcePath, stagingRoot, staging.StageOptions{DryRun: dryRun, JobPath: jobPath})
+			result := stageCopyFunc(sourcePath, stagingRoot, lib.StageOptions{DryRun: dryRun, JobPath: jobPath})
 			payload := output.Obj(
 				"placed", pairsPayload(result.Placed),
 				"skipped", pairsPayload(result.Skipped),
@@ -478,7 +477,7 @@ func (a *app) taskOrganizeSeriesCmd() *cobra.Command {
 			if err != nil {
 				return 0, err
 			}
-			opts := organize.NewMappedSeriesOptions()
+			opts := lib.NewMappedSeriesOptions()
 			opts.DryRun = dryRun
 			opts.TransferMode = transfer.value
 			opts.ForceNFO = forceNFO
@@ -564,7 +563,7 @@ func (a *app) taskOrganizeMovieCmd() *cobra.Command {
 			if err != nil {
 				return 0, err
 			}
-			opts := organize.NewMovieOptions()
+			opts := lib.NewMovieOptions()
 			opts.DryRun = dryRun
 			opts.MainVideo = mainVideo
 			result := organizeMovieFunc(stagingRoot, candidateRoot, folderName, opts)

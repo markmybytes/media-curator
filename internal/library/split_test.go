@@ -1,4 +1,4 @@
-package split
+package library
 
 import (
 	"encoding/json"
@@ -19,7 +19,7 @@ func writePlan(t *testing.T, dir string, value any) string {
 	return path
 }
 
-func mapOf(t *testing.T, v any) map[string]any {
+func genericMapOf(t *testing.T, v any) map[string]any {
 	t.Helper()
 	data, _ := json.Marshal(v)
 	var out map[string]any
@@ -36,7 +36,7 @@ func TestLoadSplitPlan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := mapOf(t, plan)
+	got := genericMapOf(t, plan)
 	want := map[string]any{"items": []any{map[string]any{"name": "Item Folder", "files": []any{"MovieA/MovieA.mkv", "MovieA/Sub.srt"}}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("plan = %v", got)
@@ -327,7 +327,7 @@ func TestSplitToDict(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(staging, "Movie.mkv"), []byte("movie"), 0o666)
 	plan := map[string]any{"items": []any{map[string]any{"name": "Movie", "files": []any{"Movie.mkv"}}}}
 	result := SplitStaging(staging, plan, true, false)
-	payload := mapOf(t, result.ToDict())
+	payload := genericMapOf(t, result.ToDict())
 	root := fileops.Resolve(staging)
 	want := map[string]any{
 		"planned": float64(1),

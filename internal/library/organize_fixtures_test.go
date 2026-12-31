@@ -1,4 +1,4 @@
-package organize
+package library
 
 import (
 	"os"
@@ -10,9 +10,7 @@ import (
 	"testing"
 
 	"github.com/markmybytes/media-curator/internal/fileops"
-	lib "github.com/markmybytes/media-curator/internal/library"
 	"github.com/markmybytes/media-curator/internal/media"
-	"github.com/markmybytes/media-curator/internal/split"
 )
 
 const fixturesRoot = "../testdata/fixtures"
@@ -420,7 +418,7 @@ func TestFX10DryRun(t *testing.T) {
 			"file": name, "season": 1, "episode": i + 1, "title": "Episode " + itoa(i+1),
 		})
 	}
-	episodeMap, err := lib.FromDict(map[string]any{
+	episodeMap, err := FromDict(map[string]any{
 		"series":   map[string]any{"title": "Tsukiyo no Marionette", "year": 2018, "tmdb_id": 990010},
 		"episodes": episodes,
 	})
@@ -479,7 +477,7 @@ func TestFX06SplitDryRun(t *testing.T) {
 		}
 		planItems = append(planItems, map[string]any{"name": item.name, "files": files})
 	}
-	result := split.SplitStaging(source, map[string]any{"items": planItems}, true, false)
+	result := SplitStaging(source, map[string]any{"items": planItems}, true, false)
 	if len(result.Errors) != 0 || result.Planned != 6 || len(result.Items) != len(items) {
 		t.Fatalf("result = %+v", result)
 	}
@@ -551,7 +549,7 @@ func TestFX14CJKMappingDryRun(t *testing.T) {
 			"file": name, "season": 1, "episode": i + 1, "title": "Episode " + itoa(i+1),
 		})
 	}
-	episodeMap, err := lib.FromDict(map[string]any{
+	episodeMap, err := FromDict(map[string]any{
 		"series":   map[string]any{"title": "Kagami no Tabi", "year": 2024, "tmdb_id": 990014},
 		"episodes": episodes,
 	})
