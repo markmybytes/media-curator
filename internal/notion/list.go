@@ -9,14 +9,14 @@ import (
 // TorrentNameProperty is the Notion property ensured by sync (write-only).
 const TorrentNameProperty = "Torrent Name"
 
-// PropertySpec maps a Notion property name to the snake_case row key.
-type PropertySpec struct {
+// propertySpec maps a Notion property name to the snake_case row key.
+type propertySpec struct {
 	Name  string
 	Field string
 }
 
-// PropertyMap is the Python status.py _PROPERTY_MAP order.
-var PropertyMap = []PropertySpec{
+// propertyMap is the Python status.py _PROPERTY_MAP order.
+var propertyMap = []propertySpec{
 	{"Name", "title"},
 	{"Destination", "destination"},
 	{"Season", "season"},
@@ -28,8 +28,8 @@ var PropertyMap = []PropertySpec{
 
 // ReadProperties is the ordered filter_properties list (NOTION_READ_PROPERTIES).
 var ReadProperties = func() []string {
-	names := make([]string, 0, len(PropertyMap))
-	for _, spec := range PropertyMap {
+	names := make([]string, 0, len(propertyMap))
+	for _, spec := range propertyMap {
 		names = append(names, spec.Name)
 	}
 	return names
@@ -144,7 +144,7 @@ func NormalizePage(page map[string]any) output.Object {
 		pageID = id
 	}
 	row := output.Object{{Key: "page_id", Value: pageID}}
-	for _, spec := range PropertyMap {
+	for _, spec := range propertyMap {
 		var prop any
 		if properties != nil {
 			prop = properties[spec.Name]

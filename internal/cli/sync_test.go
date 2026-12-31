@@ -3,14 +3,12 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/markmybytes/media-curator/internal/job"
 	"github.com/markmybytes/media-curator/internal/output"
-	"github.com/markmybytes/media-curator/internal/qbittorrent"
 	statuspkg "github.com/markmybytes/media-curator/internal/status"
 	syncpkg "github.com/markmybytes/media-curator/internal/sync"
 )
@@ -868,9 +866,6 @@ func TestSyncStatusReopen(t *testing.T) {
 		}
 	}
 }
-
-var _ = qbittorrent.TorrentStatus{}
-var _ = os.Stat
 
 func jsonOf(t *testing.T, value any) string {
 	t.Helper()

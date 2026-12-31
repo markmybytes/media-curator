@@ -1,7 +1,6 @@
 package fileops
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -287,5 +286,3 @@ func TestUnsupportedTransferMode(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
-
-var _ = errors.New

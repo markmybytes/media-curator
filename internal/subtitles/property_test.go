@@ -1,4 +1,4 @@
-package property
+package subtitles_test
 
 import (
 	"encoding/json"

@@ -250,13 +250,3 @@ func Status(name string) map[string]any {
 func URL(value string) map[string]any {
 	return map[string]any{"url": value}
 }
-
-// String helpers for callers that need a property map lookup.
-func GetString(m map[string]any, key string) (string, bool) {
-	v, ok := m[key]
-	if !ok {
-		return "", false
-	}
-	s, ok := v.(string)
-	return s, ok
-}

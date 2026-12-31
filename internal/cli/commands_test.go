@@ -3,13 +3,10 @@ package cli
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/markmybytes/media-curator/internal/fileops"
 	"github.com/markmybytes/media-curator/internal/inspect"
@@ -18,8 +15,6 @@ import (
 	"github.com/markmybytes/media-curator/internal/organize"
 	"github.com/markmybytes/media-curator/internal/output"
 	"github.com/markmybytes/media-curator/internal/qbittorrent"
-	"github.com/markmybytes/media-curator/internal/split"
-	"github.com/markmybytes/media-curator/internal/staging"
 	statuspkg "github.com/markmybytes/media-curator/internal/status"
 	"github.com/markmybytes/media-curator/internal/subtitles"
 	syncpkg "github.com/markmybytes/media-curator/internal/sync"
@@ -1892,10 +1887,3 @@ func TestSplitDiffAndSyncCommands(t *testing.T) {
 		}
 	})
 }
-
-var _ = sort.Strings
-var _ = time.Now
-var _ = fmt.Sprintf
-var _ = staging.StageOptions{}
-var _ = split.SplitItemResult{}
-var _ = verify.VerificationResult{}

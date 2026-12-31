@@ -3,8 +3,6 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -322,7 +320,7 @@ func pageFixture(pageID, status, title string) map[string]any {
 			"Release Year": map[string]any{
 				"number": 2026,
 			},
-			"Status": map[string]any{"select": map[string]any{"name": status}},
+			"Status":  map[string]any{"select": map[string]any{"name": status}},
 			"TMDB ID": map[string]any{"number": 123},
 			"Notes":   map[string]any{"rich_text": []any{map[string]any{"plain_text": "note"}}},
 		},
@@ -425,7 +423,3 @@ func fileExists(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && !info.IsDir()
 }
-
-var errNotUsed = errors.New("not used")
-
-var _ fs.FileMode = 0

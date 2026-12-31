@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/markmybytes/media-curator/internal/fileops"
-	"github.com/markmybytes/media-curator/internal/media"
 )
 
 func writeFile(t *testing.T, path, content string) {
@@ -36,5 +35,3 @@ func hasPair(pairs []fileops.Pair, src, dest string) bool {
 	}
 	return false
 }
-
-var _ = media.IsVideo

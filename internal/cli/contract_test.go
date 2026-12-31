@@ -10,7 +10,6 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/markmybytes/media-curator/internal/classification"
 	initpkg "github.com/markmybytes/media-curator/internal/init"
 	"github.com/markmybytes/media-curator/internal/inspect"
 	"github.com/markmybytes/media-curator/internal/output"
@@ -404,9 +403,9 @@ func configPathForTest() (string, bool) {
 }
 
 type contractCase struct {
-	name    string
-	build   contractBuilder
-	exit    int
+	name  string
+	build contractBuilder
+	exit  int
 }
 
 var contractCases = []contractCase{
@@ -470,6 +469,3 @@ func TestContractGoldens(t *testing.T) {
 		})
 	}
 }
-
-var _ = classification.RoleVideo
-var _ = initpkg.RequiredEnv

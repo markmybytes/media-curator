@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -722,5 +721,3 @@ func (a *app) notionRowCreateCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Print the plan without writing (optional)")
 	return cmd
 }
-
-var _ = strings.TrimSpace
