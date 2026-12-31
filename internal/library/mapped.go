@@ -53,7 +53,7 @@ func groupUnits(paths []string) (units [][]string, lone []string) {
 	groupOrder := make([]groupKey, 0)
 	for _, path := range paths {
 		suffix := strings.ToLower(fileops.PySuffix(filepath.Base(path)))
-		if VobSubExtensions[suffix] {
+		if media.VobSubExtensions[suffix] {
 			key := groupKey{parent: filepath.Dir(path), stem: fileops.Casefold(fileops.Stem(path))}
 			extMap, ok := vobsubGroups[key]
 			if !ok {

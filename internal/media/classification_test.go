@@ -44,14 +44,14 @@ func TestAgentClassificationProbe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	orig := ProbeRoleFunc
-	defer func() { ProbeRoleFunc = orig }()
-	ProbeRoleFunc = func(string) (MediaRole, error) { return RoleVideo, nil }
+	orig := probeRoleFunc
+	defer func() { probeRoleFunc = orig }()
+	probeRoleFunc = func(string) (MediaRole, error) { return RoleVideo, nil }
 	if err := ValidateClassification(candidate, c); err != nil {
 		t.Fatal(err)
 	}
 
-	ProbeRoleFunc = func(string) (MediaRole, error) { return RoleAudio, nil }
+	probeRoleFunc = func(string) (MediaRole, error) { return RoleAudio, nil }
 	err = ValidateClassification(candidate, c)
 	if err == nil || !strings.Contains(err.Error(), "ffprobe detected audio") {
 		t.Fatalf("err = %v", err)

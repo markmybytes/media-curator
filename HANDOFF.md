@@ -18,7 +18,7 @@ Verify from the repo root:
 
 ```bash
 go vet ./...          # exit 0
-go test ./... -count=1   # 23 packages, 394+ tests, 0 failures
+go test ./... -count=1   # 12 packages, 261 tests, 0 failures
 npx skills add . --list  # discovers the `media-curator` skill
 uv run --no-project python evals/run.py doctor   # "doctor: ok"
 ```

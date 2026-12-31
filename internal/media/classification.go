@@ -124,8 +124,8 @@ func ProbeRole(path string) (MediaRole, error) {
 	return "", newErr("ffprobe found no supported media stream in %s", path)
 }
 
-// ProbeRoleFunc is a test hook for ProbeRole.
-var ProbeRoleFunc = ProbeRole
+// probeRoleFunc is a test hook for ProbeRole.
+var probeRoleFunc = ProbeRole
 
 func pythonStringRepr(value string) string {
 	var b strings.Builder
@@ -171,7 +171,7 @@ func ValidateClassification(path string, classification FileClassification) erro
 	}
 	if classification.Method == "agent" &&
 		(classification.Role == RoleVideo || classification.Role == RoleAudio || classification.Role == RoleSubtitle) {
-		detected, err := ProbeRoleFunc(path)
+		detected, err := probeRoleFunc(path)
 		if err != nil {
 			return err
 		}

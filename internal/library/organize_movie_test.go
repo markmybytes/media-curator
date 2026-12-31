@@ -9,6 +9,7 @@ import (
 
 	"github.com/markmybytes/media-curator/internal/fileops"
 	"github.com/markmybytes/media-curator/internal/media"
+	"github.com/markmybytes/media-curator/internal/output"
 )
 
 func movieArgs(t *testing.T) (string, string) {
@@ -48,7 +49,7 @@ func TestMovieInvalidFolderNames(t *testing.T) {
 		video := filepath.Join(source, "Movie.mkv")
 		writeFile(t, video, "media")
 		result := OrganizeMovie(source, library, folderName, NewMovieOptions())
-		want := "Invalid movie folder name: " + pythonRepr(folderName)
+		want := "Invalid movie folder name: " + output.Repr(folderName)
 		if !reflect.DeepEqual(result.Errors, []string{want}) || len(result.FilesPlaced) != 0 || len(result.Extras) != 0 {
 			t.Errorf("folder %q result = %+v", folderName, result)
 		}
@@ -379,8 +380,8 @@ func TestMoviePartFilesBlock(t *testing.T) {
 }
 
 func TestMovieSubtitleStateLabels(t *testing.T) {
-	orig := SubtitleTrackStateFunc
-	defer func() { SubtitleTrackStateFunc = orig }()
+	orig := subtitleTrackStateFunc
+	defer func() { subtitleTrackStateFunc = orig }()
 	cases := []struct {
 		track media.SubtitleState
 		want  string
@@ -394,7 +395,7 @@ func TestMovieSubtitleStateLabels(t *testing.T) {
 		source, library := movieArgs(t)
 		writeFile(t, filepath.Join(source, "Movie.mkv"), "media")
 		track := c.track
-		SubtitleTrackStateFunc = func(string) (media.SubtitleState, error) { return track, nil }
+		subtitleTrackStateFunc = func(string) (media.SubtitleState, error) { return track, nil }
 		result := OrganizeMovie(source, library, "Movie (2026)", NewMovieOptions())
 		destination := filepath.Join(library, "Movie (2026)", "Movie.mkv")
 		if len(result.Errors) != 0 || len(result.SubtitleStates) != 1 {
@@ -410,7 +411,7 @@ func TestMovieSubtitleStateLabels(t *testing.T) {
 	writeFile(t, filepath.Join(source, "Movie.mkv"), "media")
 	writeFile(t, filepath.Join(source, "Movie.eng.srt"), "eng")
 	called := false
-	SubtitleTrackStateFunc = func(string) (media.SubtitleState, error) {
+	subtitleTrackStateFunc = func(string) (media.SubtitleState, error) {
 		called = true
 		return media.SubtitleState{State: "uninferable"}, nil
 	}

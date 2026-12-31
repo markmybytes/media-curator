@@ -10,6 +10,7 @@ import (
 	"github.com/markmybytes/media-curator/internal/job"
 	"github.com/markmybytes/media-curator/internal/notion"
 	"github.com/markmybytes/media-curator/internal/output"
+	"github.com/markmybytes/media-curator/internal/workspace"
 )
 
 // Today returns the local ISO date; tests may override.
@@ -166,19 +167,6 @@ func targetForPage(entries []entry, row output.Object, newEntries []entry) *stri
 	return nil
 }
 
-func splitLines(text string) []string {
-	if text == "" {
-		return nil
-	}
-	text = strings.ReplaceAll(text, "\r\n", "\n")
-	text = strings.ReplaceAll(text, "\r", "\n")
-	lines := strings.Split(text, "\n")
-	if len(lines) > 0 && lines[len(lines)-1] == "" {
-		lines = lines[:len(lines)-1]
-	}
-	return lines
-}
-
 func propertyText(page map[string]any, propertyName string) string {
 	properties, ok := page["properties"].(map[string]any)
 	if !ok {
@@ -225,7 +213,7 @@ func ensureTorrentName(client SyncNotionClient, pageID string, names []string, e
 		return
 	}
 	existing := propertyText(page, notion.TorrentNameProperty)
-	lines := splitLines(existing)
+	lines := workspace.SplitLines(existing)
 	present := map[string]bool{}
 	for _, line := range lines {
 		present[line] = true

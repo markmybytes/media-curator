@@ -94,8 +94,8 @@ func HasSubtitleSidecar(video string, subtitleDestinations []string) bool {
 	return false
 }
 
-// SubtitleTrackStateFunc is a test hook mirroring the Python module attribute.
-var SubtitleTrackStateFunc = media.SubtitleTrackStateFor
+// subtitleTrackStateFunc is a test hook mirroring the Python module attribute.
+var subtitleTrackStateFunc = media.SubtitleTrackStateFor
 
 const embeddedCountPrefix = "embedded streams: "
 
@@ -118,7 +118,7 @@ func SubtitleStateLabel(probe string, hasSidecar bool) (label string) {
 			label = "uninferable"
 		}
 	}()
-	track, err := SubtitleTrackStateFunc(probe)
+	track, err := subtitleTrackStateFunc(probe)
 	if err != nil {
 		return "uninferable"
 	}
@@ -217,7 +217,7 @@ func OrganizeMovie(sourceRoot, libraryRoot, folderName string, opts MovieOptions
 			known := strings.Join(names, ", ")
 			return MovieOrganizeResult{Errors: []string{fmt.Sprintf(
 				"--main-video %s does not match exactly one video in the source tree; videos present: %s",
-				pythonRepr(opts.MainVideo), known)}}
+				output.Repr(opts.MainVideo), known)}}
 		}
 		video = matches[0]
 		for _, path := range videos {
@@ -366,8 +366,4 @@ func fileOpsStatSize(path string) (int64, error) {
 		return 0, err
 	}
 	return info.Size(), nil
-}
-
-func pythonRepr(s string) string {
-	return output.Repr(s)
 }

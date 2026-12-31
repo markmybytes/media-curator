@@ -9,8 +9,8 @@ import (
 	"github.com/markmybytes/media-curator/internal/media"
 )
 
-// PlaceEpisodeSubtitlesFunc is a test hook for place_episode_subtitles.
-var PlaceEpisodeSubtitlesFunc = PlaceEpisodeSubtitles
+// placeEpisodeSubtitlesFunc is a test hook for place_episode_subtitles.
+var placeEpisodeSubtitlesFunc = PlaceEpisodeSubtitles
 
 // MappedOrganizeResult is the result of mapping-aware media placement.
 type MappedOrganizeResult struct {
@@ -308,7 +308,7 @@ func OrganizeMappedSeries(sourceRoot, libraryRoot string, episodeMap *EpisodeMap
 		filesPlaced = append(filesPlaced, fileops.Pair{Source: item.source, Destination: item.destination})
 		var subtitleDestinations []string
 		if opts.PlaceSubtitles {
-			sr := PlaceEpisodeSubtitlesFunc(item.source, item.destination, placeSubtitleOpts)
+			sr := placeEpisodeSubtitlesFunc(item.source, item.destination, placeSubtitleOpts)
 			extendSubtitles(&subResult, sr)
 			collisions = append(collisions, sr.SubtitleCollisions...)
 			localeNotes = append(localeNotes, sr.SubtitleLocaleNotes...)
@@ -324,7 +324,7 @@ func OrganizeMappedSeries(sourceRoot, libraryRoot string, episodeMap *EpisodeMap
 		repairedPairs = append(repairedPairs, fileops.Pair{Source: item.source, Destination: item.destination})
 		var subtitleDestinations []string
 		if opts.PlaceSubtitles && fileops.IsDir(filepath.Dir(item.source)) {
-			sr := PlaceEpisodeSubtitlesFunc(item.source, item.destination, placeSubtitleOpts)
+			sr := placeEpisodeSubtitlesFunc(item.source, item.destination, placeSubtitleOpts)
 			extendSubtitles(&subResult, sr)
 			collisions = append(collisions, sr.SubtitleCollisions...)
 			localeNotes = append(localeNotes, sr.SubtitleLocaleNotes...)

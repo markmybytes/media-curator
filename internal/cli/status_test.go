@@ -14,36 +14,6 @@ import (
 	statuspkg "github.com/markmybytes/media-curator/internal/status"
 )
 
-type statusNotionFake struct {
-	pages []map[string]any
-	err   error
-	calls []queryCall
-}
-
-func (f *statusNotionFake) QueryDataSource(dataSourceID string, opts notion.QueryOptions) (map[string]any, error) {
-	f.calls = append(f.calls, queryCall{DataSourceID: dataSourceID, Opts: opts})
-	if f.err != nil {
-		return nil, f.err
-	}
-	results := make([]any, 0, len(f.pages))
-	for _, page := range f.pages {
-		results = append(results, page)
-	}
-	return map[string]any{"results": results, "has_more": false}, nil
-}
-
-type statusQBitFake struct {
-	torrents []qbittorrent.TorrentStatus
-	err      error
-}
-
-func (f *statusQBitFake) Torrents(hashes []string) ([]qbittorrent.TorrentStatus, error) {
-	if f.err != nil {
-		return nil, f.err
-	}
-	return f.torrents, nil
-}
-
 func statusPage(pageID string, properties map[string]any) map[string]any {
 	return map[string]any{"id": pageID, "properties": properties}
 }
@@ -152,7 +122,7 @@ func TestNormalizeNotionPageFlattensProperties(t *testing.T) {
 
 func TestCollectStatusFiltersAndMismatches(t *testing.T) {
 	t.Run("notion filter only shapes output", func(t *testing.T) {
-		client := &statusNotionFake{pages: []map[string]any{
+		client := &fakeNotion{queryPages: []map[string]any{
 			statusPage("p1", map[string]any{"Status": statusSelect("Downloading")}),
 			statusPage("p2", map[string]any{"Status": statusSelect("Done")}),
 		}}
@@ -160,11 +130,11 @@ func TestCollectStatusFiltersAndMismatches(t *testing.T) {
 		opts.NotionClient = client
 		opts.NotionStatus = strptr("Downloading")
 		report := statuspkg.CollectStatus(opts)
-		if len(client.calls) == 0 || client.calls[0].DataSourceID != statuspkg.DefaultDataSourceID {
-			t.Fatalf("data source: %#v", client.calls)
+		if len(client.queryCalls) == 0 || client.queryCalls[0].DataSourceID != statuspkg.DefaultDataSourceID {
+			t.Fatalf("data source: %#v", client.queryCalls)
 		}
-		if client.calls[0].Opts.Filter != nil {
-			t.Fatalf("filter should be nil: %#v", client.calls[0].Opts)
+		if client.queryCalls[0].Opts.Filter != nil {
+			t.Fatalf("filter should be nil: %#v", client.queryCalls[0].Opts)
 		}
 		if got := statusPageIDs(report.NotionRows); len(got) != 1 || got[0] != "p1" {
 			t.Fatalf("rows: %v", got)
@@ -177,11 +147,11 @@ func TestCollectStatusFiltersAndMismatches(t *testing.T) {
 	t.Run("filtered notion row does not create missing mismatch", func(t *testing.T) {
 		root := filepath.Join(t.TempDir(), "jobs")
 		writeStatusJob(t, root, "one", map[string]any{"stage": "done", "notion_page_id": "p1", "qbit_hash": "h1"})
-		notion := &statusNotionFake{pages: []map[string]any{
+		notion := &fakeNotion{queryPages: []map[string]any{
 			statusPage("p1", map[string]any{"Status": statusSelect("Done")}),
 			statusPage("p2", map[string]any{"Status": statusSelect("Downloading")}),
 		}}
-		qbit := &statusQBitFake{torrents: []qbittorrent.TorrentStatus{statusTorrent("h1", nil)}}
+		qbit := &fakeQBit{torrents: []qbittorrent.TorrentStatus{statusTorrent("h1", nil)}}
 		opts := allJobsAndSources()
 		opts.RuntimeRoot = &root
 		opts.NotionClient = notion
@@ -202,8 +172,8 @@ func TestCollectStatusFiltersAndMismatches(t *testing.T) {
 	t.Run("filtered qbit torrent does not create missing mismatch", func(t *testing.T) {
 		root := filepath.Join(t.TempDir(), "jobs")
 		writeStatusJob(t, root, "one", map[string]any{"stage": "done", "notion_page_id": "p1", "qbit_hash": "h1"})
-		notion := &statusNotionFake{pages: []map[string]any{statusPage("p1", map[string]any{"Status": statusSelect("Done")})}}
-		qbit := &statusQBitFake{torrents: []qbittorrent.TorrentStatus{
+		notion := &fakeNotion{queryPages: []map[string]any{statusPage("p1", map[string]any{"Status": statusSelect("Done")})}}
+		qbit := &fakeQBit{torrents: []qbittorrent.TorrentStatus{
 			statusTorrent("h1", nil),
 			statusTorrent("h2", map[string]any{"state": "downloading", "progress": 0.4, "completion_on": int64(0)}),
 		}}
@@ -228,15 +198,15 @@ func TestCollectStatusFiltersAndMismatches(t *testing.T) {
 	})
 
 	t.Run("custom data source and state filter", func(t *testing.T) {
-		client := &statusNotionFake{}
+		client := &fakeNotion{}
 		opts := allJobsAndSources()
 		opts.NotionClient = client
 		opts.DataSourceID = "custom-source"
 		report := statuspkg.CollectStatus(opts)
-		if client.calls[0].DataSourceID != "custom-source" || len(report.Errors) != 0 {
-			t.Fatalf("calls=%#v errors=%v", client.calls, report.Errors)
+		if client.queryCalls[0].DataSourceID != "custom-source" || len(report.Errors) != 0 {
+			t.Fatalf("calls=%#v errors=%v", client.queryCalls, report.Errors)
 		}
-		qbit := &statusQBitFake{torrents: []qbittorrent.TorrentStatus{
+		qbit := &fakeQBit{torrents: []qbittorrent.TorrentStatus{
 			statusTorrent("h1", nil),
 			statusTorrent("h2", map[string]any{"state": "downloading", "progress": 0.4, "completion_on": int64(0)}),
 		}}
@@ -323,7 +293,7 @@ func TestCollectStatusFiltersAndMismatches(t *testing.T) {
 	t.Run("empty jobs with notion rows is error", func(t *testing.T) {
 		root := filepath.Join(t.TempDir(), "root")
 		os.MkdirAll(filepath.Join(root, ".media-curator", "jobs"), 0o777)
-		notion := &statusNotionFake{pages: []map[string]any{statusPage("p1", nil), statusPage("p2", nil)}}
+		notion := &fakeNotion{queryPages: []map[string]any{statusPage("p1", nil), statusPage("p2", nil)}}
 		opts := allJobsAndSources()
 		opts.RuntimeRoot = &root
 		opts.NotionClient = notion
@@ -339,11 +309,11 @@ func TestCollectStatusFiltersAndMismatches(t *testing.T) {
 		root := filepath.Join(tmp, "jobs")
 		writeStatusJob(t, root, "one", map[string]any{"notion_page_id": "p1", "qbit_hash": "h1"})
 		writeStatusJob(t, root, "two", map[string]any{"notion_page_id": "p1", "qbit_hash": "h2"})
-		notion := &statusNotionFake{pages: []map[string]any{statusPage("p1", map[string]any{"Status": statusSelect("Downloading")})}}
+		notion := &fakeNotion{queryPages: []map[string]any{statusPage("p1", map[string]any{"Status": statusSelect("Downloading")})}}
 		opts := allJobsAndSources()
 		opts.RuntimeRoot = &root
 		opts.NotionClient = notion
-		opts.QbitClient = &statusQBitFake{torrents: []qbittorrent.TorrentStatus{statusTorrent("h1", nil)}}
+		opts.QbitClient = &fakeQBit{torrents: []qbittorrent.TorrentStatus{statusTorrent("h1", nil)}}
 		report := statuspkg.CollectStatus(opts)
 		count := 0
 		for _, kind := range statusKinds(report.Mismatches) {
@@ -354,7 +324,7 @@ func TestCollectStatusFiltersAndMismatches(t *testing.T) {
 		if count != 0 {
 			t.Fatalf("count=%d mismatches=%#v", count, report.Mismatches)
 		}
-		opts.QbitClient = &statusQBitFake{torrents: []qbittorrent.TorrentStatus{statusTorrent("h9", nil)}}
+		opts.QbitClient = &fakeQBit{torrents: []qbittorrent.TorrentStatus{statusTorrent("h9", nil)}}
 		report2 := statuspkg.CollectStatus(opts)
 		count = 0
 		for _, kind := range statusKinds(report2.Mismatches) {
@@ -370,13 +340,13 @@ func TestCollectStatusFiltersAndMismatches(t *testing.T) {
 	t.Run("join uses stored ids not names", func(t *testing.T) {
 		root := filepath.Join(t.TempDir(), "jobs")
 		writeStatusJob(t, root, "one", map[string]any{"stage": "done", "notion_page_id": "p1", "qbit_hash": "h1"})
-		notion := &statusNotionFake{pages: []map[string]any{statusPage("p1", map[string]any{
+		notion := &fakeNotion{queryPages: []map[string]any{statusPage("p1", map[string]any{
 			"Name": statusTitle("Other"), "Status": statusSelect("Done"),
 		})}}
 		opts := allJobsAndSources()
 		opts.RuntimeRoot = &root
 		opts.NotionClient = notion
-		opts.QbitClient = &statusQBitFake{torrents: []qbittorrent.TorrentStatus{statusTorrent("h1", map[string]any{"name": "Unrelated"})}}
+		opts.QbitClient = &fakeQBit{torrents: []qbittorrent.TorrentStatus{statusTorrent("h1", map[string]any{"name": "Unrelated"})}}
 		report := statuspkg.CollectStatus(opts)
 		if len(report.Mismatches) != 0 || len(report.UnmatchedNotion) != 0 || len(report.UnmatchedTorrents) != 0 {
 			t.Fatalf("mismatches=%#v unmatched=%#v/%#v", report.Mismatches, report.UnmatchedNotion, report.UnmatchedTorrents)
@@ -386,13 +356,13 @@ func TestCollectStatusFiltersAndMismatches(t *testing.T) {
 	t.Run("same name never matches", func(t *testing.T) {
 		root := filepath.Join(t.TempDir(), "jobs")
 		writeStatusJob(t, root, "one", map[string]any{"notion_page_id": "p1", "qbit_hash": "h1"})
-		notion := &statusNotionFake{pages: []map[string]any{statusPage("p2", map[string]any{
+		notion := &fakeNotion{queryPages: []map[string]any{statusPage("p2", map[string]any{
 			"Name": statusTitle("Release"), "Status": statusSelect("Done"),
 		})}}
 		opts := allJobsAndSources()
 		opts.RuntimeRoot = &root
 		opts.NotionClient = notion
-		opts.QbitClient = &statusQBitFake{torrents: []qbittorrent.TorrentStatus{statusTorrent("h2", map[string]any{"name": "Release"})}}
+		opts.QbitClient = &fakeQBit{torrents: []qbittorrent.TorrentStatus{statusTorrent("h2", map[string]any{"name": "Release"})}}
 		report := statuspkg.CollectStatus(opts)
 		kinds := statusKinds(report.Mismatches)
 		sort.Strings(kinds)
@@ -424,7 +394,7 @@ func TestCollectStatusFiltersAndMismatches(t *testing.T) {
 		for _, tc := range cases {
 			root := filepath.Join(t.TempDir(), "jobs")
 			writeStatusJob(t, root, "one", map[string]any{"stage": tc.stage, "notion_page_id": "p1", "qbit_hash": "h1"})
-			notion := &statusNotionFake{pages: []map[string]any{statusPage("p1", map[string]any{"Status": statusSelect(tc.notionStatus)})}}
+			notion := &fakeNotion{queryPages: []map[string]any{statusPage("p1", map[string]any{"Status": statusSelect(tc.notionStatus)})}}
 			state := "downloading"
 			progress := 0.2
 			completion := int64(0)
@@ -434,7 +404,7 @@ func TestCollectStatusFiltersAndMismatches(t *testing.T) {
 			opts := allJobsAndSources()
 			opts.RuntimeRoot = &root
 			opts.NotionClient = notion
-			opts.QbitClient = &statusQBitFake{torrents: []qbittorrent.TorrentStatus{statusTorrent("h1", map[string]any{
+			opts.QbitClient = &fakeQBit{torrents: []qbittorrent.TorrentStatus{statusTorrent("h1", map[string]any{
 				"state": state, "progress": progress, "completion_on": completion,
 			})}}
 			report := statuspkg.CollectStatus(opts)
@@ -457,11 +427,11 @@ func TestCollectStatusFiltersAndMismatches(t *testing.T) {
 		}{{"download", true}, {"done", false}} {
 			root := filepath.Join(t.TempDir(), "jobs")
 			writeStatusJob(t, root, "one", map[string]any{"stage": tc.stage, "notion_page_id": "p1", "qbit_hash": "h1"})
-			notion := &statusNotionFake{pages: []map[string]any{statusPage("p1", map[string]any{"Status": statusSelect("Done")})}}
+			notion := &fakeNotion{queryPages: []map[string]any{statusPage("p1", map[string]any{"Status": statusSelect("Done")})}}
 			opts := allJobsAndSources()
 			opts.RuntimeRoot = &root
 			opts.NotionClient = notion
-			opts.QbitClient = &statusQBitFake{torrents: []qbittorrent.TorrentStatus{statusTorrent("h1", nil)}}
+			opts.QbitClient = &fakeQBit{torrents: []qbittorrent.TorrentStatus{statusTorrent("h1", nil)}}
 			report := statuspkg.CollectStatus(opts)
 			found := false
 			for _, kind := range statusKinds(report.Mismatches) {
@@ -478,11 +448,11 @@ func TestCollectStatusFiltersAndMismatches(t *testing.T) {
 	t.Run("partial source failure and client warnings", func(t *testing.T) {
 		root := filepath.Join(t.TempDir(), "jobs")
 		writeStatusJob(t, root, "one", map[string]any{"notion_page_id": "p1", "qbit_hash": "h1"})
-		notion := &statusNotionFake{err: errors.New("notion down")}
+		notion := &fakeNotion{err: errors.New("notion down")}
 		opts := allJobsAndSources()
 		opts.RuntimeRoot = &root
 		opts.NotionClient = notion
-		opts.QbitClient = &statusQBitFake{torrents: []qbittorrent.TorrentStatus{statusTorrent("h1", nil)}}
+		opts.QbitClient = &fakeQBit{torrents: []qbittorrent.TorrentStatus{statusTorrent("h1", nil)}}
 		report := statuspkg.CollectStatus(opts)
 		if len(report.NotionRows) != 0 || len(report.Torrents) != 1 || len(report.Errors) != 1 ||
 			!strings.Contains(report.Errors[0], "notion down") || len(report.Mismatches) != 0 || len(report.UnmatchedNotion) != 0 {
@@ -506,11 +476,11 @@ func TestCollectStatusFiltersAndMismatches(t *testing.T) {
 		if len(excluded2.Warnings) != 0 || len(excluded2.Errors) != 0 {
 			t.Fatalf("warnings=%v errors=%v", excluded2.Warnings, excluded2.Errors)
 		}
-		n := &statusNotionFake{pages: []map[string]any{statusPage("p1", nil)}}
-		q := &statusQBitFake{torrents: []qbittorrent.TorrentStatus{statusTorrent("h1", nil)}}
+		n := &fakeNotion{queryPages: []map[string]any{statusPage("p1", nil)}}
+		q := &fakeQBit{torrents: []qbittorrent.TorrentStatus{statusTorrent("h1", nil)}}
 		report3 := statuspkg.CollectStatus(statuspkg.Options{NotionClient: n, QbitClient: q})
-		if len(n.calls) != 0 || len(report3.NotionRows) != 0 || len(report3.Torrents) != 0 || len(report3.Warnings) != 0 {
-			t.Fatalf("excluded sources queried: calls=%d report=%#v", len(n.calls), report3)
+		if len(n.queryCalls) != 0 || len(report3.NotionRows) != 0 || len(report3.Torrents) != 0 || len(report3.Warnings) != 0 {
+			t.Fatalf("excluded sources queried: calls=%d report=%#v", len(n.queryCalls), report3)
 		}
 	})
 }

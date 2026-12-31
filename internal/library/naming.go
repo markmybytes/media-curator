@@ -7,11 +7,7 @@ import (
 	"strings"
 
 	"github.com/markmybytes/media-curator/internal/fileops"
-	"github.com/markmybytes/media-curator/internal/media"
 )
-
-// VobSubExtensions mirrors naming.VOBSUB_EXTENSIONS.
-var VobSubExtensions = media.VobSubExtensions
 
 var explicitRegional = map[string]bool{"zh-cn": true, "zh-tw": true, "zh-hk": true}
 var scriptGeneral = map[string]bool{"zh-hans": true, "zh-hant": true}

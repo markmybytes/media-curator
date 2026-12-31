@@ -524,13 +524,14 @@ func TestPreflightStates(t *testing.T) {
 		root := readyRoot(t, base)
 		completeReadySetup(t, base, root)
 		seen := map[string]any{}
+		notionFake := newFakeNotion()
 		swapValue(t, &workspace.NewNotionClient, func(cfg notion.NotionConfig) workspace.NotionPingClient {
 			seen["notion_token"] = cfg.Token
-			return &preflightNotionFake{seen: seen}
+			return notionFake
 		})
 		swapValue(t, &workspace.NewQBitClient, func(cfg qbittorrent.QBitConfig) (workspace.QBitPingClient, error) {
 			seen["qbit_url"] = cfg.BaseURL
-			return &preflightQBitFake{}, nil
+			return &fakeQBit{}, nil
 		})
 		code, payload := runPreflight(t, "--live")
 		if code != 0 {
@@ -546,7 +547,7 @@ func TestPreflightStates(t *testing.T) {
 		if ok, _ := getObj(caps, "qbittorrent").Get("ok"); ok != true {
 			t.Fatalf("qbittorrent=%v", getVal(caps, "qbittorrent"))
 		}
-		if seen["notion_token"] != "t" || seen["notion_ds"] != "ds" || seen["qbit_url"] != "http://qb:8080" {
+		if seen["notion_token"] != "t" || len(notionFake.queryCalls) == 0 || notionFake.queryCalls[0].DataSourceID != "ds" || seen["qbit_url"] != "http://qb:8080" {
 			t.Fatalf("seen=%v", seen)
 		}
 		_, plain := runPreflight(t)
@@ -560,10 +561,10 @@ func TestPreflightStates(t *testing.T) {
 		root := readyRoot(t, base)
 		completeReadySetup(t, base, root)
 		swapValue(t, &workspace.NewNotionClient, func(cfg notion.NotionConfig) workspace.NotionPingClient {
-			return &preflightNotionFake{err: errors.New("401 Unauthorized")}
+			return &fakeNotion{err: errors.New("401 Unauthorized")}
 		})
 		swapValue(t, &workspace.NewQBitClient, func(cfg qbittorrent.QBitConfig) (workspace.QBitPingClient, error) {
-			return &preflightQBitFake{err: errors.New("connection refused")}, nil
+			return &fakeQBit{err: errors.New("connection refused")}, nil
 		})
 		code, payload := runPreflight(t, "--live")
 		if code != 0 {
@@ -582,28 +583,4 @@ func TestPreflightStates(t *testing.T) {
 			t.Fatalf("detail=%v", detail)
 		}
 	})
-}
-
-type preflightNotionFake struct {
-	seen map[string]any
-	err  error
-}
-
-func (f *preflightNotionFake) QueryDataSource(dataSourceID string, opts notion.QueryOptions) (map[string]any, error) {
-	if f.seen != nil {
-		f.seen["notion_ds"] = dataSourceID
-	}
-	if f.err != nil {
-		return nil, f.err
-	}
-	return map[string]any{}, nil
-}
-
-type preflightQBitFake struct{ err error }
-
-func (f *preflightQBitFake) Torrents(hashes []string) ([]qbittorrent.TorrentStatus, error) {
-	if f.err != nil {
-		return nil, f.err
-	}
-	return []qbittorrent.TorrentStatus{}, nil
 }

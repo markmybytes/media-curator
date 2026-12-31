@@ -408,8 +408,8 @@ func TestMappedUnmappedVideoBlocks(t *testing.T) {
 }
 
 func TestMappedSubtitleStatesAndLocalePassing(t *testing.T) {
-	orig := SubtitleTrackStateFunc
-	defer func() { SubtitleTrackStateFunc = orig }()
+	orig := subtitleTrackStateFunc
+	defer func() { subtitleTrackStateFunc = orig }()
 	cases := []struct {
 		track media.SubtitleState
 		want  string
@@ -423,7 +423,7 @@ func TestMappedSubtitleStatesAndLocalePassing(t *testing.T) {
 		sourceRoot, libraryRoot := mappedArgs(t)
 		writeFile(t, filepath.Join(sourceRoot, "Show - 01.mkv"), "media")
 		track := c.track
-		SubtitleTrackStateFunc = func(string) (media.SubtitleState, error) { return track, nil }
+		subtitleTrackStateFunc = func(string) (media.SubtitleState, error) { return track, nil }
 		result := OrganizeMappedSeries(sourceRoot, libraryRoot, mapFor(t, 2, 3, "Show - 01.mkv", nil), NewMappedSeriesOptions())
 		destination := filepath.Join(seriesSeason(libraryRoot), "Show - 01.mkv")
 		if len(result.Errors) != 0 || len(result.SubtitleStates) != 1 ||
@@ -437,7 +437,7 @@ func TestMappedSubtitleStatesAndLocalePassing(t *testing.T) {
 	writeFile(t, filepath.Join(sourceRoot, "Show - 01.mkv"), "media")
 	writeFile(t, filepath.Join(sourceRoot, "Show - 01.cht.srt"), "subtitle")
 	called := false
-	SubtitleTrackStateFunc = func(string) (media.SubtitleState, error) {
+	subtitleTrackStateFunc = func(string) (media.SubtitleState, error) {
 		called = true
 		return media.SubtitleState{State: "uninferable"}, nil
 	}
@@ -447,8 +447,8 @@ func TestMappedSubtitleStatesAndLocalePassing(t *testing.T) {
 	}
 
 	// original_language propagated
-	origPlace := PlaceEpisodeSubtitlesFunc
-	defer func() { PlaceEpisodeSubtitlesFunc = origPlace }()
+	origPlace := placeEpisodeSubtitlesFunc
+	defer func() { placeEpisodeSubtitlesFunc = origPlace }()
 	for _, tc := range []struct {
 		extra map[string]any
 		want  *string
@@ -462,7 +462,7 @@ func TestMappedSubtitleStatesAndLocalePassing(t *testing.T) {
 		_ = os.MkdirAll(sourceRoot, 0o777)
 		writeFile(t, filepath.Join(sourceRoot, "Show - 01.mkv"), "media")
 		var seen []*string
-		PlaceEpisodeSubtitlesFunc = func(sourceVideo, destinationVideo string, opts PlaceSubtitleOptions) MappedSubtitleResult {
+		placeEpisodeSubtitlesFunc = func(sourceVideo, destinationVideo string, opts PlaceSubtitleOptions) MappedSubtitleResult {
 			seen = append(seen, opts.OriginalLanguage)
 			return MappedSubtitleResult{
 				SubtitleCollisions: []Collision{{Video: "v", Sources: []string{"a", "b"}, Normalized: "n"}},
@@ -473,7 +473,7 @@ func TestMappedSubtitleStatesAndLocalePassing(t *testing.T) {
 			t.Fatalf("extra %v seen=%v result=%+v", tc.extra, seen, result)
 		}
 	}
-	PlaceEpisodeSubtitlesFunc = origPlace
+	placeEpisodeSubtitlesFunc = origPlace
 }
 
 func strPtr(s string) *string { return &s }

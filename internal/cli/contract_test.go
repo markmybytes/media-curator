@@ -209,7 +209,7 @@ func buildTaskBindDryRun(t *testing.T, tmpDir string) (int, any) {
 func buildTaskStageDryRun(t *testing.T, tmpDir string) (int, any) {
 	source := filepath.Join(tmpDir, "download")
 	writeBytes(t, filepath.Join(source, "episode.mkv"), []byte("video"))
-	jobPath := writeJobFile(t, tmpDir, map[string]any{"staging_root": filepath.Join(tmpDir, "staging")}, "download")
+	jobPath := writeJob(t, tmpDir, "download", map[string]any{"staging_root": filepath.Join(tmpDir, "staging")})
 	code, payload := runCLIPayload(t, []string{
 		"task", "stage",
 		"--source-path", source,
@@ -231,7 +231,7 @@ func buildTaskOrganizeSeriesDryRun(t *testing.T, tmpDir string) (int, any) {
 	writeBytes(t, filepath.Join(library, "Show (2026) [tmdbid-123]", "Season 01", "Show - 02.mkv"), []byte("video2"))
 	lang := "zh"
 	mappingPath := mappingSeries(t, tmpDir, &lang)
-	jobPath := writeJobFile(t, tmpDir, nil, "download")
+	jobPath := writeJob(t, tmpDir, "download", nil)
 	code, payload := runCLIPayload(t, []string{
 		"task", "organize", "series", staging, library,
 		"--mapping", mappingPath,
@@ -249,7 +249,7 @@ func buildTaskOrganizeMovieDryRun(t *testing.T, tmpDir string) (int, any) {
 	writeBytes(t, filepath.Join(staging, "Movie.eng.zh.srt"), []byte("subtitle2"))
 	writeBytes(t, filepath.Join(staging, "poster.jpg"), []byte("art"))
 	library := filepath.Join(tmpDir, "library")
-	jobPath := writeJobFile(t, tmpDir, nil, "download")
+	jobPath := writeJob(t, tmpDir, "download", nil)
 	code, payload := runCLIPayload(t, []string{
 		"task", "organize", "movie", staging, library,
 		"--folder-name", "Movie (2026)",
@@ -267,7 +267,7 @@ func buildTaskSubtitlesSeriesDryRun(t *testing.T, tmpDir string) (int, any) {
 	writeBytes(t, filepath.Join(staging, "Show - 01.zh-hant.srt"), []byte("subtitle2"))
 	lang := "zh"
 	mappingPath := mappingSeries(t, tmpDir, &lang)
-	jobPath := writeJobFile(t, tmpDir, nil, "download")
+	jobPath := writeJob(t, tmpDir, "download", nil)
 	code, payload := runCLIPayload(t, []string{
 		"task", "subtitles", "series", staging, filepath.Join(tmpDir, "candidate"),
 		"--mapping", mappingPath,
@@ -283,7 +283,7 @@ func buildTaskSubtitlesMovieDryRun(t *testing.T, tmpDir string) (int, any) {
 	writeBytes(t, filepath.Join(staging, "Movie.eng.zh.srt"), []byte("subtitle2"))
 	library := filepath.Join(tmpDir, "library")
 	writeBytes(t, filepath.Join(library, "Movie (2026)", "Movie.mkv"), []byte("video"))
-	jobPath := writeJobFile(t, tmpDir, nil, "download")
+	jobPath := writeJob(t, tmpDir, "download", nil)
 	code, payload := runCLIPayload(t, []string{
 		"task", "subtitles", "movie", staging, library,
 		"--folder-name", "Movie (2026)",
@@ -304,7 +304,7 @@ func buildTaskVerifySeries(t *testing.T, tmpDir string) (int, any) {
 			map[string]any{"file": "Show - 01.mkv", "season": 1, "episode": 1, "title": "One"},
 		},
 	})
-	jobPath := writeJobFile(t, tmpDir, nil, "organize")
+	jobPath := writeJob(t, tmpDir, "organize", nil)
 	code, payload := runCLIPayload(t, []string{
 		"task", "verify", "series", candidate,
 		"--mapping", mappingPath,
@@ -317,7 +317,7 @@ func buildTaskDeployNewDryRun(t *testing.T, tmpDir string) (int, any) {
 	candidate := filepath.Join(tmpDir, "candidate")
 	writeBytes(t, filepath.Join(candidate, "Show - 01.mkv"), []byte("video"))
 	destination := filepath.Join(tmpDir, "library", "Show (2026) [tmdbid-123]")
-	jobPath := writeJobFile(t, tmpDir, map[string]any{"verify_status": "passed"}, "verify")
+	jobPath := writeJob(t, tmpDir, "verify", map[string]any{"verify_status": "passed"})
 	code, payload := runCLIPayload(t, []string{
 		"task", "deploy", "new",
 		"--candidate-root", candidate,
@@ -337,7 +337,7 @@ func buildTaskDeployReplaceDryRun(t *testing.T, tmpDir string) (int, any) {
 	candidate := filepath.Join(tmpDir, "candidate")
 	writeBytes(t, filepath.Join(candidate, "Season 02", "Show - 02.mkv"), []byte("new"))
 	writeBytes(t, filepath.Join(candidate, "Season 01", "Show - 01.mkv"), []byte("keep"))
-	jobPath := writeJobFile(t, tmpDir, map[string]any{"verify_status": "passed"}, "verify")
+	jobPath := writeJob(t, tmpDir, "verify", map[string]any{"verify_status": "passed"})
 	code, payload := runCLIPayload(t, []string{
 		"task", "deploy", "replace",
 		"--candidate-root", candidate,

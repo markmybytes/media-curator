@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -76,14 +77,20 @@ type createCall struct {
 }
 
 type fakeNotion struct {
-	responses   []map[string]any
-	callCount   int
-	queryCalls  []queryCall
-	pages       map[string]map[string]any
-	writes      []writeCall
-	created     []createCall
-	createReply map[string]any
-	getPageErr  error
+	queryPages       []map[string]any
+	err              error
+	failPages        map[string]bool
+	failGetPages     map[string]bool
+	failTorrentPages map[string]bool
+	torrentNames     string
+	responses        []map[string]any
+	callCount        int
+	queryCalls       []queryCall
+	pages            map[string]map[string]any
+	writes           []writeCall
+	created          []createCall
+	createReply      map[string]any
+	getPageErr       error
 }
 
 func newFakeNotion(responses ...map[string]any) *fakeNotion {
@@ -95,6 +102,19 @@ func newFakeNotion(responses ...map[string]any) *fakeNotion {
 
 func (f *fakeNotion) QueryDataSource(dataSourceID string, opts notion.QueryOptions) (map[string]any, error) {
 	f.queryCalls = append(f.queryCalls, queryCall{DataSourceID: dataSourceID, Opts: opts})
+	if f.err != nil {
+		return nil, f.err
+	}
+	if f.queryPages != nil {
+		results := make([]any, 0, len(f.queryPages))
+		for _, page := range f.queryPages {
+			results = append(results, page)
+		}
+		return map[string]any{"results": results, "has_more": false}, nil
+	}
+	if len(f.responses) == 0 {
+		return map[string]any{"results": []any{}, "has_more": false}, nil
+	}
 	index := f.callCount
 	if index >= len(f.responses) {
 		index = len(f.responses) - 1
@@ -104,6 +124,9 @@ func (f *fakeNotion) QueryDataSource(dataSourceID string, opts notion.QueryOptio
 }
 
 func (f *fakeNotion) ListRows(dataSourceID string, filter any, limit *int) (output.Object, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
 	rows := make([]output.Object, 0)
 	var cursor *string
 	limited := false
@@ -162,21 +185,50 @@ func (f *fakeNotion) ListRows(dataSourceID string, filter any, limit *int) (outp
 }
 
 func (f *fakeNotion) GetPage(pageID string) (map[string]any, error) {
+	if f.failGetPages[pageID] {
+		return nil, fmt.Errorf("read denied %s", pageID)
+	}
+	if f.err != nil {
+		return nil, f.err
+	}
 	if f.getPageErr != nil {
 		return nil, f.getPageErr
 	}
 	if page, ok := f.pages[pageID]; ok {
 		return page, nil
 	}
-	return map[string]any{}, nil
+	items := []any{}
+	if f.torrentNames != "" {
+		items = append(items, map[string]any{"plain_text": f.torrentNames})
+	}
+	return map[string]any{
+		"id": pageID,
+		"properties": map[string]any{
+			"Torrent Name": map[string]any{"rich_text": items},
+		},
+	}, nil
 }
 
 func (f *fakeNotion) UpdatePageProperties(pageID string, properties map[string]any) (map[string]any, error) {
+	if f.failPages[pageID] {
+		return nil, fmt.Errorf("denied %s", pageID)
+	}
+	if f.failTorrentPages[pageID] {
+		if _, has := properties["Torrent Name"]; has {
+			return nil, fmt.Errorf("torrent name denied %s", pageID)
+		}
+	}
+	if f.err != nil {
+		return nil, f.err
+	}
 	f.writes = append(f.writes, writeCall{PageID: pageID, Properties: properties})
 	return map[string]any{"id": pageID}, nil
 }
 
 func (f *fakeNotion) CreatePage(dataSourceID string, properties map[string]any) (map[string]any, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
 	f.created = append(f.created, createCall{DataSourceID: dataSourceID, Properties: properties})
 	if f.createReply != nil {
 		return f.createReply, nil
@@ -185,6 +237,7 @@ func (f *fakeNotion) CreatePage(dataSourceID string, properties map[string]any) 
 }
 
 type fakeQBit struct {
+	err           error
 	torrents      []qbittorrent.TorrentStatus
 	files         []qbittorrent.TorrentFile
 	exportContent []byte
@@ -193,15 +246,24 @@ type fakeQBit struct {
 }
 
 func (f *fakeQBit) Torrents(hashes []string) ([]qbittorrent.TorrentStatus, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
 	return f.torrents, nil
 }
 
 func (f *fakeQBit) TorrentFiles(torrentHash string) ([]qbittorrent.TorrentFile, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
 	f.fileHash = torrentHash
 	return f.files, nil
 }
 
 func (f *fakeQBit) ExportTorrent(torrentHash, destination string) error {
+	if f.err != nil {
+		return f.err
+	}
 	f.exported = torrentHash
 	content := f.exportContent
 	if content == nil {
@@ -231,7 +293,7 @@ func runCLIPayload(t *testing.T, argv []string) (int, map[string]any) {
 	return code, payload.ToMap()
 }
 
-func writeJobFile(t *testing.T, tmpDir string, fields map[string]any, stage string) string {
+func writeJob(t *testing.T, tmpDir, stage string, fields map[string]any) string {
 	t.Helper()
 	data := map[string]any{
 		"job_id":         "job-1",

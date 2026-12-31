@@ -24,11 +24,6 @@ func setupCLITest(t *testing.T) string {
 	return base
 }
 
-func writeJob(t *testing.T, tmpDir, stage string, fields map[string]any) string {
-	t.Helper()
-	return writeJobFile(t, tmpDir, fields, stage)
-}
-
 func replaceArgv(jobPath string, extra ...string) []string {
 	argv := []string{
 		"task", "deploy", "replace",

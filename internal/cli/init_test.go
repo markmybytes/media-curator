@@ -8,9 +8,7 @@ import (
 	"testing"
 
 	"github.com/markmybytes/media-curator/internal/media"
-	"github.com/markmybytes/media-curator/internal/notion"
 	"github.com/markmybytes/media-curator/internal/output"
-	"github.com/markmybytes/media-curator/internal/qbittorrent"
 	workspace "github.com/markmybytes/media-curator/internal/workspace"
 )
 
@@ -269,10 +267,10 @@ func TestInitCommandSemantics(t *testing.T) {
 		setInitSyncEnv(t)
 		root := makeRoot(t, base)
 		swapValue(t, &newNotionClient, func() (notionAPI, error) {
-			return &failingNotion{err: errors.New("notion unreachable")}, nil
+			return &fakeNotion{err: errors.New("notion unreachable")}, nil
 		})
 		swapValue(t, &newQBitClient, func() (qbitAPI, error) {
-			return &failingQBit{err: errors.New("qbit refused")}, nil
+			return &fakeQBit{err: errors.New("qbit refused")}, nil
 		})
 		code, payload := runInitCLI(t, "--runtime-root", root, "--live")
 		if code != 1 {
@@ -545,32 +543,6 @@ func filepathIsDir(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()
 }
-
-type failingNotion struct{ err error }
-
-func (f *failingNotion) QueryDataSource(dataSourceID string, opts notion.QueryOptions) (map[string]any, error) {
-	return nil, f.err
-}
-func (f *failingNotion) GetPage(pageID string) (map[string]any, error) { return nil, f.err }
-func (f *failingNotion) UpdatePageProperties(pageID string, p map[string]any) (map[string]any, error) {
-	return nil, f.err
-}
-func (f *failingNotion) CreatePage(id string, p map[string]any) (map[string]any, error) {
-	return nil, f.err
-}
-func (f *failingNotion) ListRows(id string, filter any, limit *int) (output.Object, error) {
-	return nil, f.err
-}
-
-type failingQBit struct{ err error }
-
-func (f *failingQBit) Torrents(hashes []string) ([]qbittorrent.TorrentStatus, error) {
-	return nil, f.err
-}
-func (f *failingQBit) TorrentFiles(hash string) ([]qbittorrent.TorrentFile, error) {
-	return nil, f.err
-}
-func (f *failingQBit) ExportTorrent(hash, destination string) error { return f.err }
 
 func runHelp(t *testing.T, out, errOut *strings.Builder, args []string) int {
 	t.Helper()

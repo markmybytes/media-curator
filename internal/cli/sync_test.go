@@ -12,50 +12,6 @@ import (
 	statuspkg "github.com/markmybytes/media-curator/internal/status"
 )
 
-type syncUpdate struct {
-	pageID     string
-	properties map[string]any
-}
-
-type syncNotionFake struct {
-	updates          []syncUpdate
-	failPages        map[string]bool
-	torrentNames     string
-	failGetPages     map[string]bool
-	failTorrentPages map[string]bool
-}
-
-func newSyncNotion() *syncNotionFake { return &syncNotionFake{} }
-
-func (f *syncNotionFake) GetPage(pageID string) (map[string]any, error) {
-	if f.failGetPages[pageID] {
-		return nil, fmt.Errorf("read denied %s", pageID)
-	}
-	items := []any{}
-	if f.torrentNames != "" {
-		items = append(items, map[string]any{"plain_text": f.torrentNames})
-	}
-	return map[string]any{
-		"id": pageID,
-		"properties": map[string]any{
-			"Torrent Name": map[string]any{"rich_text": items},
-		},
-	}, nil
-}
-
-func (f *syncNotionFake) UpdatePageProperties(pageID string, properties map[string]any) (map[string]any, error) {
-	if f.failPages[pageID] {
-		return nil, fmt.Errorf("denied %s", pageID)
-	}
-	if f.failTorrentPages[pageID] {
-		if _, has := properties["Torrent Name"]; has {
-			return nil, fmt.Errorf("torrent name denied %s", pageID)
-		}
-	}
-	f.updates = append(f.updates, syncUpdate{pageID: pageID, properties: properties})
-	return map[string]any{"id": pageID}, nil
-}
-
 func syncJobObj(jobID string, fields map[string]any) output.Object {
 	obj := output.Obj(
 		"job_id", jobID,
@@ -171,22 +127,22 @@ func writeSyncJob(t *testing.T, root, jobID string, fields map[string]any) (outp
 }
 
 func TestSyncStatusTransitions(t *testing.T) {
-	updatesProps := func(client *syncNotionFake, index int) map[string]any {
-		return client.updates[index].properties
+	updatesProps := func(client *fakeNotion, index int) map[string]any {
+		return client.writes[index].Properties
 	}
-	expectUpdate := func(t *testing.T, client *syncNotionFake, want map[string]any) {
+	expectUpdate := func(t *testing.T, client *fakeNotion, want map[string]any) {
 		t.Helper()
-		if len(client.updates) == 0 {
+		if len(client.writes) == 0 {
 			t.Fatalf("expected updates, got none")
 		}
-		got := client.updates[0].properties
+		got := client.writes[0].Properties
 		if jsonOf(t, got) != jsonOf(t, want) {
 			t.Fatalf("update properties = %#v, want %#v", got, want)
 		}
 	}
 
 	for _, current := range []string{"Todo", "Downloading"} {
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", current)},
@@ -202,31 +158,31 @@ func TestSyncStatusTransitions(t *testing.T) {
 	}
 
 	{ // stage does not write waiting subtitles
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"stage": "stage"})},
 			[]output.Object{syncRow("p1", "Downloaded")},
 			[]output.Object{syncTorrent("h1", nil)},
 		), client, false)
-		if len(result.Planned) != 0 || len(client.updates) != 0 || skipReasons(result)[0] != "no_transition" {
-			t.Fatalf("planned=%v updates=%d skipped=%v", result.Planned, len(client.updates), skipReasons(result))
+		if len(result.Planned) != 0 || len(client.writes) != 0 || skipReasons(result)[0] != "no_transition" {
+			t.Fatalf("planned=%v updates=%d skipped=%v", result.Planned, len(client.writes), skipReasons(result))
 		}
 	}
 
 	{ // legacy waiting subtitles
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"stage": "stage"})},
 			[]output.Object{syncRow("p1", "待字幕")},
 			[]output.Object{syncTorrent("h1", nil)},
 		), client, false)
-		if len(result.Planned) != 0 || len(client.updates) != 0 {
+		if len(result.Planned) != 0 || len(client.writes) != 0 {
 			t.Fatal("legacy waiting subtitles changed")
 		}
 	}
 
 	{ // done stage marks complete
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"stage": "done", "verify_status": "passed"})},
 			[]output.Object{syncRow("p1", "Downloaded")},
@@ -238,19 +194,19 @@ func TestSyncStatusTransitions(t *testing.T) {
 	}
 
 	{ // done without verification
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"stage": "done"})},
 			[]output.Object{syncRow("p1", "Downloaded")},
 			[]output.Object{syncTorrent("h1", nil)},
 		), client, false)
-		if len(result.Planned) != 0 || len(client.updates) != 0 || skipReasons(result)[0] != "no_transition" {
+		if len(result.Planned) != 0 || len(client.writes) != 0 || skipReasons(result)[0] != "no_transition" {
 			t.Fatalf("planned=%v skipped=%v", result.Planned, skipReasons(result))
 		}
 	}
 
 	for _, state := range []string{"error", "missingFiles"} {
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", "Downloading")},
@@ -262,7 +218,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 	}
 
 	{ // blocked recovers
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", "Blocked")},
@@ -274,19 +230,19 @@ func TestSyncStatusTransitions(t *testing.T) {
 	}
 
 	{ // blocked not rewritten
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", "Blocked")},
 			[]output.Object{syncTorrent("h1", map[string]any{"state": "error", "complete": false})},
 		), client, false)
-		if len(result.Planned) != 0 || len(client.updates) != 0 || skipReasons(result)[0] != "no_transition" {
+		if len(result.Planned) != 0 || len(client.writes) != 0 || skipReasons(result)[0] != "no_transition" {
 			t.Fatalf("planned=%v skipped=%v", result.Planned, skipReasons(result))
 		}
 	}
 
 	{ // broken torrent
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", "Downloading")},
@@ -305,19 +261,19 @@ func TestSyncStatusTransitions(t *testing.T) {
 		{"stage", "error", false},
 		{"verify", "uploading", true},
 	} {
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"stage": tc.stage, "verify_status": "passed"})},
 			[]output.Object{syncRow("p1", "Done")},
 			[]output.Object{syncTorrent("h1", map[string]any{"state": tc.state, "complete": tc.complete})},
 		), client, false)
-		if len(result.Planned) != 0 || len(client.updates) != 0 || skipReasons(result)[0] != "terminal" {
+		if len(result.Planned) != 0 || len(client.writes) != 0 || skipReasons(result)[0] != "terminal" {
 			t.Fatalf("%+v: planned=%v skipped=%v", tc, result.Planned, skipReasons(result))
 		}
 	}
 
 	{ // already downloaded
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", "Downloaded")},
@@ -329,19 +285,19 @@ func TestSyncStatusTransitions(t *testing.T) {
 	}
 
 	{ // unmatched notion row
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"notion_page_id": "p9"})},
 			[]output.Object{syncRow("p1", "Downloading")},
 			[]output.Object{syncTorrent("h1", nil)},
 		), client, false)
-		if len(result.Planned) != 0 || len(client.updates) != 0 || skipReasons(result)[0] != "unmatched_notion" {
+		if len(result.Planned) != 0 || len(client.writes) != 0 || skipReasons(result)[0] != "unmatched_notion" {
 			t.Fatalf("planned=%v skipped=%v", result.Planned, skipReasons(result))
 		}
 	}
 
 	{ // missing torrent blocks
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"qbit_hash": "h9"})},
 			[]output.Object{syncRow("p1", "Downloading")},
@@ -363,19 +319,19 @@ func TestSyncStatusTransitions(t *testing.T) {
 	}
 
 	{ // missing torrent on done job is terminal skip
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"stage": "done", "verify_status": "passed", "qbit_hash": "h9"})},
 			[]output.Object{syncRow("p1", "Done")},
 			[]output.Object{syncTorrent("h1", nil)},
 		), client, false)
-		if len(result.Planned) != 0 || len(client.updates) != 0 || skipReasons(result)[0] != "terminal" {
+		if len(result.Planned) != 0 || len(client.writes) != 0 || skipReasons(result)[0] != "terminal" {
 			t.Fatalf("planned=%v skipped=%v", result.Planned, skipReasons(result))
 		}
 	}
 
 	{ // dry run missing torrent plans blocked
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"qbit_hash": "h9"})},
 			[]output.Object{syncRow("p1", "Downloading")},
@@ -385,25 +341,25 @@ func TestSyncStatusTransitions(t *testing.T) {
 			t.Fatalf("planned=%v", got)
 		}
 		reason, _ := result.Planned[0].Get("reason")
-		if reason != "torrent no longer in qBit" || len(result.Applied) != 0 || len(client.updates) != 0 {
+		if reason != "torrent no longer in qBit" || len(result.Applied) != 0 || len(client.writes) != 0 {
 			t.Fatalf("planned=%#v applied=%v", result.Planned, result.Applied)
 		}
 	}
 
 	{ // dry run plans without applying
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", "Downloading")},
 			[]output.Object{syncTorrent("h1", nil)},
 		), client, true)
-		if got := plannedTargets(result); len(got) != 1 || got[0] != "Downloaded" || len(result.Applied) != 0 || len(client.updates) != 0 {
-			t.Fatalf("planned=%v applied=%v updates=%d", got, result.Applied, len(client.updates))
+		if got := plannedTargets(result); len(got) != 1 || got[0] != "Downloaded" || len(result.Applied) != 0 || len(client.writes) != 0 {
+			t.Fatalf("planned=%v applied=%v updates=%d", got, result.Applied, len(client.writes))
 		}
 	}
 
 	{ // failed patch continues remaining writes
-		client := newSyncNotion()
+		client := newFakeNotion()
 		client.failPages = map[string]bool{"p1": true}
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{
@@ -425,7 +381,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 	}
 
 	{ // property payload select only
-		client := newSyncNotion()
+		client := newFakeNotion()
 		statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", "Downloading")},
@@ -435,54 +391,54 @@ func TestSyncStatusTransitions(t *testing.T) {
 	}
 
 	{ // torrent name filled from job
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"qbit_name": "Release One"})},
 			[]output.Object{syncRow("p1", "Downloading")},
 			[]output.Object{syncTorrent("h1", nil)},
 		), client, false)
-		if len(result.Errors) != 0 || len(client.updates) != 2 {
-			t.Fatalf("errors=%v updates=%#v", result.Errors, client.updates)
+		if len(result.Errors) != 0 || len(client.writes) != 2 {
+			t.Fatalf("errors=%v updates=%#v", result.Errors, client.writes)
 		}
-		if jsonOf(t, client.updates[1].properties["Torrent Name"]) == `""` ||
-			!strings.Contains(jsonOf(t, client.updates[1].properties["Torrent Name"]), "Release One") {
-			t.Fatalf("torrent name props=%s", output.Repr(client.updates[1].properties))
+		if jsonOf(t, client.writes[1].Properties["Torrent Name"]) == `""` ||
+			!strings.Contains(jsonOf(t, client.writes[1].Properties["Torrent Name"]), "Release One") {
+			t.Fatalf("torrent name props=%s", output.Repr(client.writes[1].Properties))
 		}
 	}
 
 	{ // appends second torrent name without rewriting
-		client := newSyncNotion()
+		client := newFakeNotion()
 		client.torrentNames = "Release One"
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"qbit_name": "Release Two"})},
 			[]output.Object{syncRow("p1", "Downloaded")},
 			[]output.Object{syncTorrent("h1", nil)},
 		), client, false)
-		if len(result.Errors) != 0 || len(client.updates) != 1 {
-			t.Fatalf("errors=%v updates=%#v", result.Errors, client.updates)
+		if len(result.Errors) != 0 || len(client.writes) != 1 {
+			t.Fatalf("errors=%v updates=%#v", result.Errors, client.writes)
 		}
-		text := extractRichText(client.updates[0].properties["Torrent Name"])
+		text := extractRichText(client.writes[0].Properties["Torrent Name"])
 		if text != "Release One\nRelease Two" {
 			t.Fatalf("text=%q", text)
 		}
 	}
 
 	{ // rerun torrent name is noop
-		client := newSyncNotion()
+		client := newFakeNotion()
 		client.torrentNames = "Release One"
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"qbit_name": "Release One"})},
 			[]output.Object{syncRow("p1", "Downloaded")},
 			[]output.Object{syncTorrent("h1", nil)},
 		), client, false)
-		if len(result.Errors) != 0 || len(client.updates) != 0 {
-			t.Fatalf("errors=%v updates=%#v", result.Errors, client.updates)
+		if len(result.Errors) != 0 || len(client.writes) != 0 {
+			t.Fatalf("errors=%v updates=%#v", result.Errors, client.writes)
 		}
 	}
 
 	{ // torrent name failures keep status write
 		for _, failure := range []string{"read", "write"} {
-			client := newSyncNotion()
+			client := newFakeNotion()
 			if failure == "read" {
 				client.failGetPages = map[string]bool{"p1": true}
 			} else {
@@ -499,26 +455,26 @@ func TestSyncStatusTransitions(t *testing.T) {
 			if len(result.Errors) != 1 || !strings.Contains(result.Errors[0], "Torrent Name") {
 				t.Fatalf("failure=%s errors=%v", failure, result.Errors)
 			}
-			if len(client.updates) != 1 || jsonOf(t, client.updates[0].properties["Status"]) != `{"select":{"name":"Downloaded"}}` {
-				t.Fatalf("failure=%s updates=%#v", failure, client.updates)
+			if len(client.writes) != 1 || jsonOf(t, client.writes[0].Properties["Status"]) != `{"select":{"name":"Downloaded"}}` {
+				t.Fatalf("failure=%s updates=%#v", failure, client.writes)
 			}
 		}
 	}
 
 	{ // dry run does not write torrent name
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"qbit_name": "Release One"})},
 			[]output.Object{syncRow("p1", "Downloading")},
 			[]output.Object{syncTorrent("h1", nil)},
 		), client, true)
-		if got := plannedTargets(result); len(got) != 1 || got[0] != "Downloaded" || len(client.updates) != 0 {
-			t.Fatalf("planned=%v updates=%d", got, len(client.updates))
+		if got := plannedTargets(result); len(got) != 1 || got[0] != "Downloaded" || len(client.writes) != 0 {
+			t.Fatalf("planned=%v updates=%d", got, len(client.writes))
 		}
 	}
 
 	{ // reverse mismatch carried but not written
-		client := newSyncNotion()
+		client := newFakeNotion()
 		mismatch := output.Obj("kind", "notion_complete_job_not_done", "job_id", "c1", "notion_page_id", "p1")
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
@@ -526,13 +482,13 @@ func TestSyncStatusTransitions(t *testing.T) {
 			[]output.Object{syncTorrent("h1", nil)},
 			mismatch,
 		), client, false)
-		if len(result.Mismatches) != 1 || len(result.Planned) != 0 || len(client.updates) != 0 || skipReasons(result)[0] != "terminal" {
+		if len(result.Mismatches) != 1 || len(result.Planned) != 0 || len(client.writes) != 0 || skipReasons(result)[0] != "terminal" {
 			t.Fatalf("mismatches=%v planned=%v skipped=%v", result.Mismatches, result.Planned, skipReasons(result))
 		}
 	}
 
 	{ // snapshot errors carried
-		client := newSyncNotion()
+		client := newFakeNotion()
 		report := makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", "Downloading")},
@@ -553,7 +509,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 	}
 
 	{ // rerun idempotent
-		client := newSyncNotion()
+		client := newFakeNotion()
 		first := makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", "Downloading")},
@@ -569,13 +525,13 @@ func TestSyncStatusTransitions(t *testing.T) {
 			[]output.Object{syncTorrent("h1", nil)},
 		)
 		rerun := statuspkg.SyncStatus(second, client, false)
-		if len(rerun.Planned) != 0 || len(rerun.Applied) != 0 || len(client.updates) != 1 {
-			t.Fatalf("rerun planned=%v applied=%v updates=%d", rerun.Planned, rerun.Applied, len(client.updates))
+		if len(rerun.Planned) != 0 || len(rerun.Applied) != 0 || len(client.writes) != 1 {
+			t.Fatalf("rerun planned=%v applied=%v updates=%d", rerun.Planned, rerun.Applied, len(client.writes))
 		}
 	}
 
 	{ // dry run to_dict
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", "Downloading")},
@@ -593,13 +549,13 @@ func TestSyncStatusTransitions(t *testing.T) {
 	}
 
 	{ // done same hash stale evidence does not downgrade
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"stage": "done", "verify_status": "passed", "qbit_hash": "h1"})},
 			[]output.Object{syncRow("p1", "Done")},
 			[]output.Object{syncTorrent("h1", map[string]any{"state": "missingFiles", "complete": false})},
 		), client, false)
-		if len(result.Planned) != 0 || len(result.Applied) != 0 || len(client.updates) != 0 || skipReasons(result)[0] != "terminal" {
+		if len(result.Planned) != 0 || len(result.Applied) != 0 || len(client.writes) != 0 || skipReasons(result)[0] != "terminal" {
 			t.Fatalf("planned=%v applied=%v skipped=%v", result.Planned, result.Applied, skipReasons(result))
 		}
 	}
@@ -694,7 +650,7 @@ func TestSyncStatusReopen(t *testing.T) {
 
 	{ // incomplete reopen
 		tmp := t.TempDir()
-		client := newSyncNotion()
+		client := newFakeNotion()
 		jobs, newPath := reopenJobs(t, tmp)
 		result := statuspkg.SyncStatus(makeReport(
 			jobs,
@@ -714,8 +670,8 @@ func TestSyncStatusReopen(t *testing.T) {
 		if v, _ := planned.Get("to"); v != "Downloading" {
 			t.Fatalf("to=%v", v)
 		}
-		if len(client.updates) != 2 || jsonOf(t, client.updates[0].properties["Status"]) != `{"select":{"name":"Downloading"}}` {
-			t.Fatalf("updates=%#v", client.updates)
+		if len(client.writes) != 2 || jsonOf(t, client.writes[0].Properties["Status"]) != `{"select":{"name":"Downloading"}}` {
+			t.Fatalf("updates=%#v", client.writes)
 		}
 		task, detail := historyLastTask(t, newPath)
 		if task != "row_reopened" || detail != wantDetail {
@@ -725,7 +681,7 @@ func TestSyncStatusReopen(t *testing.T) {
 
 	{ // complete reopen
 		tmp := t.TempDir()
-		client := newSyncNotion()
+		client := newFakeNotion()
 		jobs, newPath := reopenJobs(t, tmp)
 		result := statuspkg.SyncStatus(makeReport(
 			jobs,
@@ -735,8 +691,8 @@ func TestSyncStatusReopen(t *testing.T) {
 		if len(result.Errors) != 0 || appliedTargets(result)[0] != "Downloaded" {
 			t.Fatalf("errors=%v applied=%v", result.Errors, result.Applied)
 		}
-		if len(client.updates) == 0 || jsonOf(t, client.updates[0].properties["Status"]) != `{"select":{"name":"Downloaded"}}` {
-			t.Fatalf("updates=%#v", client.updates)
+		if len(client.writes) == 0 || jsonOf(t, client.writes[0].Properties["Status"]) != `{"select":{"name":"Downloaded"}}` {
+			t.Fatalf("updates=%#v", client.writes)
 		}
 		if _, detail := historyLastTask(t, newPath); detail != wantDetail {
 			t.Fatalf("detail=%q", detail)
@@ -745,15 +701,15 @@ func TestSyncStatusReopen(t *testing.T) {
 
 	{ // dry run reopen
 		tmp := t.TempDir()
-		client := newSyncNotion()
+		client := newFakeNotion()
 		jobs, newPath := reopenJobs(t, tmp)
 		result := statuspkg.SyncStatus(makeReport(
 			jobs,
 			[]output.Object{syncRow("p1", "Done")},
 			[]output.Object{syncTorrent(newHash, map[string]any{"complete": false})},
 		), client, true)
-		if got := plannedTargets(result); len(got) != 1 || got[0] != "Downloading" || len(result.Applied) != 0 || len(client.updates) != 0 {
-			t.Fatalf("planned=%v applied=%v updates=%d", got, result.Applied, len(client.updates))
+		if got := plannedTargets(result); len(got) != 1 || got[0] != "Downloading" || len(result.Applied) != 0 || len(client.writes) != 0 {
+			t.Fatalf("planned=%v applied=%v updates=%d", got, result.Applied, len(client.writes))
 		}
 		state, err := job.Load(newPath)
 		if err != nil {
@@ -766,7 +722,7 @@ func TestSyncStatusReopen(t *testing.T) {
 
 	{ // history failure keeps status write
 		tmp := t.TempDir()
-		client := newSyncNotion()
+		client := newFakeNotion()
 		jobs, newPath := reopenJobs(t, tmp)
 		writeBytes(t, newPath, []byte("{not json"))
 		result := statuspkg.SyncStatus(makeReport(
@@ -780,14 +736,14 @@ func TestSyncStatusReopen(t *testing.T) {
 		if len(result.Errors) != 1 || !strings.Contains(result.Errors[0], "history") {
 			t.Fatalf("errors=%v", result.Errors)
 		}
-		if len(client.updates) == 0 || jsonOf(t, client.updates[0].properties["Status"]) != `{"select":{"name":"Downloading"}}` {
-			t.Fatalf("updates=%#v", client.updates)
+		if len(client.writes) == 0 || jsonOf(t, client.writes[0].Properties["Status"]) != `{"select":{"name":"Downloading"}}` {
+			t.Fatalf("updates=%#v", client.writes)
 		}
 	}
 
 	{ // multi-job reopen records history for every new job
 		tmp := t.TempDir()
-		client := newSyncNotion()
+		client := newFakeNotion()
 		oldJob, _ := writeSyncJob(t, tmp, "old", map[string]any{
 			"notion_page_id": "p1", "qbit_hash": "oldhash000000000", "stage": "done", "verify_status": "passed",
 		})
@@ -810,8 +766,8 @@ func TestSyncStatusReopen(t *testing.T) {
 		if len(result.Errors) != 0 || appliedTargets(result)[0] != "Downloading" {
 			t.Fatalf("errors=%v applied=%v", result.Errors, result.Applied)
 		}
-		if len(client.updates) < 2 || extractRichText(client.updates[1].properties["Torrent Name"]) != "Part One\nPart Two" {
-			t.Fatalf("updates=%#v", client.updates)
+		if len(client.writes) < 2 || extractRichText(client.writes[1].Properties["Torrent Name"]) != "Part One\nPart Two" {
+			t.Fatalf("updates=%#v", client.writes)
 		}
 		_, detail1 := historyLastTask(t, n1Path)
 		_, detail2 := historyLastTask(t, n2Path)
@@ -829,24 +785,24 @@ func TestSyncStatusReopen(t *testing.T) {
 		}
 		h1, h2 := "hash-one00000000", "hash-two00000000"
 
-		client := newSyncNotion()
+		client := newFakeNotion()
 		result := statuspkg.SyncStatus(makeReport(mk(), []output.Object{syncRow("p1", "Downloading")}, []output.Object{
 			syncTorrent(h1, nil),
 			syncTorrent(h2, map[string]any{"state": "downloading", "complete": false}),
 		}), client, false)
-		if len(result.Planned) != 0 || len(client.updates) != 0 || skipReasons(result)[0] != "no_transition" {
+		if len(result.Planned) != 0 || len(client.writes) != 0 || skipReasons(result)[0] != "no_transition" {
 			t.Fatalf("planned=%v skipped=%v", result.Planned, skipReasons(result))
 		}
 
-		client = newSyncNotion()
+		client = newFakeNotion()
 		result = statuspkg.SyncStatus(makeReport(mk(), []output.Object{syncRow("p1", "Downloading")}, []output.Object{
 			syncTorrent(h1, nil), syncTorrent(h2, nil),
 		}), client, false)
-		if exported := appliedTargets(result); len(exported) != 1 || exported[0] != "Downloaded" || len(client.updates) != 1 {
-			t.Fatalf("applied=%v updates=%d", exported, len(client.updates))
+		if exported := appliedTargets(result); len(exported) != 1 || exported[0] != "Downloaded" || len(client.writes) != 1 {
+			t.Fatalf("applied=%v updates=%d", exported, len(client.writes))
 		}
 
-		client = newSyncNotion()
+		client = newFakeNotion()
 		result = statuspkg.SyncStatus(makeReport(mk(), []output.Object{syncRow("p1", "Downloading")}, []output.Object{
 			syncTorrent(h1, nil),
 			syncTorrent(h2, map[string]any{"state": "missingFiles", "complete": false}),
@@ -855,7 +811,7 @@ func TestSyncStatusReopen(t *testing.T) {
 			t.Fatalf("applied=%v", got)
 		}
 
-		client = newSyncNotion()
+		client = newFakeNotion()
 		result = statuspkg.SyncStatus(makeReport(mk(), []output.Object{syncRow("p1", "Todo")}, []output.Object{
 			syncTorrent(h1, nil),
 			syncTorrent(h2, map[string]any{"state": "downloading", "complete": false}),
