@@ -207,7 +207,7 @@ live qBit evidence only. The CLI never persists it in job state.
 Bind:
 
 ```bash
-media-curator task bind \
+mc task bind \
   --runtime-root <runtime-root> \
   [--staging-root <staging-root>] \
   --qbit-hash <hash> \

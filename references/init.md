@@ -1,5 +1,15 @@
 # init — workspace setup and verification
 
+## Get the executable
+
+Get `mc` with one of three paths:
+
+- Linux or macOS: `curl -fsSL https://raw.githubusercontent.com/markmybytes/media-curator/main/install.sh | bash`. Installs to `/usr/local/bin` or `~/.local/bin`.
+- Windows: run `install.bat` (recommended; verifies the release asset digest and installs to `%USERPROFILE%\.local\bin`). Manual fallback: download `mc_<os>_<arch>[.exe]` from GitHub Releases, verify its SHA-256 against the digest shown on the release page (`certutil -hashfile mc_windows_amd64.exe SHA256`), then put the file on PATH.
+- Any OS with Go: `go install github.com/markmybytes/media-curator/cmd/mc@latest`.
+
+Verify with `mc --version`. To upgrade, repeat the same path: `install.sh` / `install.bat` download the latest release, and `go install ...@latest` updates the binary.
+
 `preflight` reports the runtime data root state. Run `init` when it asks, and again
 whenever the environment is suspect. `init` is idempotent. This page says
 what it does, who is responsible for what, and what to do with each result.
@@ -28,7 +38,7 @@ fill it and remove the template marker → `init --live` verification.
 
 ## Run
 
-Run the CLI from the skill's `scripts/` directory with `uv run media-curator <command>` (equivalently `python -m media_curator <command>`). Never install anything.
+Run `mc <command>`. If `mc` is not on PATH, see §Get the executable.
 
 ```bash
 init --runtime-root <runtime-root> [--qbit-root <path>] [--qbit-mount <path>] [--live]

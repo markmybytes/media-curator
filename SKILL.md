@@ -51,15 +51,14 @@ References load on demand:
 
 ## Invocation
 
-The CLI is the Python package in the skill folder's `scripts/` directory.
-Run its `media-curator` entry point from `scripts/` with any runner:
+The CLI is the `mc` binary. Run commands as `mc <command>`:
 
 ```bash
-uv run --project . media-curator <command>   # uv
-python -m media_curator <command>            # plain python
-media-curator <command>                      # on PATH after pip install -e .
+mc preflight
+mc task bind --runtime-root <runtime-root> --qbit-hash <hash> ...
 ```
 
+If `mc` is not on PATH, follow references/init.md (§Get the executable).
 Examples in this skill show only `<command>`.
 `--help` on any command is the authoritative usage. All output is JSON.
 Exit codes: 0 success, 1 failure or needs-decision, 2 usage. Every

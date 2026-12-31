@@ -1,1 +1,0 @@
-"""NFO file generation feature."""

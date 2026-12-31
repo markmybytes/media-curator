@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 EVALS_DIR = Path(__file__).resolve().parent
-REPO_SCRIPTS = EVALS_DIR.parent / "scripts"
+REPO_ROOT = EVALS_DIR.parent
 KNOWN_KINDS = {"valid", "count", "placed", "excluded", "flagged", "season_only"}
 REQUIRED_KEYS = {"id", "prompt", "expected_output", "files", "assertions"}
 
@@ -36,7 +36,7 @@ def load_suite() -> dict[str, object]:
 
 def fixture_root(eval_id: str) -> Path:
     prefix = eval_id.split("-")[0]  # e.g. "fx12"
-    return REPO_SCRIPTS / "tests" / "fixtures" / "synthetic" / f"FX-{prefix[2:]}"
+    return REPO_ROOT / "internal" / "testdata" / "fixtures" / f"FX-{prefix[2:]}"
 
 
 def suite_problems() -> list[str]:

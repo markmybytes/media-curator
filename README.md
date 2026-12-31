@@ -1,0 +1,64 @@
+[![skills.sh](https://skills.sh/b/markmybytes/media-curator)](https://skills.sh/markmybytes/media-curator)
+
+# media-curator
+
+Agent-led media organization skill. The agent reads [`SKILL.md`](SKILL.md) and drives the workflow; the Go CLI `mc` does the deterministic work between the Notion tracker, qBittorrent, and the Jellyfin library.
+
+## Install
+
+Skill (agent instructions):
+
+```bash
+npx skills add markmybytes/media-curator
+```
+
+CLI (`mc`), Linux/macOS:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/markmybytes/media-curator/main/install.sh | bash
+# or pin a release tag:
+curl -fsSL https://raw.githubusercontent.com/markmybytes/media-curator/main/install.sh | bash -s -- v1.2.3
+```
+
+The installer detects OS/arch, downloads `mc_<os>_<arch>`, verifies its SHA-256 against the asset `digest` in the GitHub release API, and installs to `/usr/local/bin` (fallback `~/.local/bin`).
+
+Windows:
+
+```bat
+curl.exe -fsSL -o install.bat https://raw.githubusercontent.com/markmybytes/media-curator/main/install.bat && install.bat
+```
+
+`install.bat` verifies the SHA-256 against the release asset digest and installs to `%USERPROFILE%\.local\bin`. If that directory is not on your user Path, it prints manual instructions.
+
+Manual fallback: download `mc_windows_amd64.exe` from [Releases](https://github.com/markmybytes/media-curator/releases) and verify its SHA-256 against the digest shown on the release page:
+
+```powershell
+certutil -hashfile mc_windows_amd64.exe SHA256
+```
+
+Or:
+
+```bash
+go install github.com/markmybytes/media-curator/cmd/mc@latest
+```
+
+## Usage
+
+Start with [`SKILL.md`](SKILL.md); it is the entry point the agent follows. For CLI commands, run:
+
+```bash
+mc --help
+```
+
+## Development
+
+```bash
+go test ./...
+go vet ./...
+```
+
+Release binaries are stamped with `-X main.version=<tag>` from `var version = "dev"` in `cmd/mc/main.go`; `mc --version` reports it.
+
+## License
+
+GPL-3. See [`LICENSE`](LICENSE).
