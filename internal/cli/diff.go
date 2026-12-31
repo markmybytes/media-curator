@@ -1,5 +1,5 @@
 // Package diff ports media_curator/features/diff.py.
-package diff
+package cli
 
 import (
 	"os"

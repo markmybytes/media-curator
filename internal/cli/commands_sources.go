@@ -7,7 +7,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/markmybytes/media-curator/internal/diff"
 	"github.com/markmybytes/media-curator/internal/fileops"
 	"github.com/markmybytes/media-curator/internal/media"
 	"github.com/markmybytes/media-curator/internal/notion"
@@ -320,7 +319,7 @@ func (a *app) inventoryCmd() *cobra.Command {
 	return cmd
 }
 
-func diffPayload(result diff.Result) output.Object {
+func diffPayload(result Result) output.Object {
 	files := make([]any, 0, len(result.Files))
 	for _, entry := range result.Files {
 		var aSize, bSize any
@@ -368,7 +367,7 @@ func (a *app) diffCmd() *cobra.Command {
 					return 0, errors.New("Not a directory: " + root)
 				}
 			}
-			a.emit(diffPayload(diff.DiffTrees(args[0], args[1])))
+			a.emit(diffPayload(DiffTrees(args[0], args[1])))
 			return 0, nil
 		}),
 	}
