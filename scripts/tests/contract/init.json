@@ -1,0 +1,81 @@
+{
+  "runtime_root": "<PATH>/media",
+  "layout": {
+    "job_files": "<PATH>/media/.media-curator/jobs",
+    "staging_pattern": "<PATH>/media/.media-curator/staging/<job_id>/",
+    "top_level_dirs": [
+      "alpha",
+      "beta",
+      "movies",
+      "series"
+    ]
+  },
+  "checks": [
+    {
+      "name": "jobs_dir",
+      "ok": true,
+      "detail": "created <PATH>/media/.media-curator/jobs"
+    },
+    {
+      "name": "staging_dir",
+      "ok": true,
+      "detail": "created <PATH>/media/.media-curator/staging"
+    },
+    {
+      "name": "context_file",
+      "ok": true,
+      "detail": "created <PATH>/media/.media-curator/CONTEXT.md (template; remove STATUS: template before first use)"
+    },
+    {
+      "name": "runtime_root",
+      "ok": true,
+      "detail": "created <PATH>/home/media-curator/config.json"
+    },
+    {
+      "name": "qbit_mount",
+      "ok": false,
+      "detail": "qbit_mount missing"
+    },
+    {
+      "name": "qbit_root",
+      "ok": false,
+      "detail": "qbit_root missing"
+    },
+    {
+      "name": "env_share",
+      "ok": true,
+      "detail": "created <PATH>/media/.media-curator/.env"
+    },
+    {
+      "name": "env:MC_NOTION_TOKEN",
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "name": "env:MC_NOTION_DATA_SOURCE_ID",
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "name": "env:MC_QBIT_URL",
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "name": "notion_ping",
+      "ok": true,
+      "detail": "data source query ok"
+    },
+    {
+      "name": "qbit_ping",
+      "ok": true,
+      "detail": "0 torrent(s) listed"
+    },
+    {
+      "name": "ffmpeg",
+      "ok": true,
+      "detail": "available"
+    }
+  ],
+  "errors": []
+}
