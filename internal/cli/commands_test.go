@@ -119,12 +119,12 @@ func TestHelpAndVersionOutputs(t *testing.T) {
 			t.Fatalf("%v code=%d", argv, code)
 		}
 		for _, want := range map[string][]string{
-			"task --help":             {"sync", "stage", "organize", "subtitles", "nfo", "verify", "deploy"},
-			"notion --help":           {"list", "set-status", "row-create"},
-			"qbittorrent export --help": {"--dry-run", "--archive-dir"},
-			"notion row-create --help":  {"Todo"},
+			"task --help":                {"sync", "stage", "organize", "subtitles", "nfo", "verify", "deploy"},
+			"notion --help":              {"list", "set-status", "row-create"},
+			"qbittorrent export --help":  {"--dry-run", "--archive-dir"},
+			"notion row-create --help":   {"Todo"},
 			"task deploy replace --help": {"--delete", "--delete deletes nothing; target-unique files are moved into the backup"},
-			"init --help":             {"recommended: the library root", ".media-curator/"},
+			"init --help":                {"recommended: the library root", ".media-curator/"},
 		}[strings.Join(argv, " ")] {
 			if !strings.Contains(strings.Join(strings.Fields(stdout), " "), want) {
 				t.Fatalf("%v help missing %q:\n%s", argv, want, stdout)
@@ -1201,6 +1201,29 @@ func TestOrganizeSubtitlesVerifyDeployCommands(t *testing.T) {
 	})
 }
 
+func TestReplaceMissingFilesPreviewUsesBasenames(t *testing.T) {
+	base := setupCLITest(t)
+	candidate := filepath.Join(base, "candidate")
+	target := filepath.Join(base, "show")
+	writeBytes(t, filepath.Join(candidate, "Season 02", "Show - 02.mkv"), []byte("new"))
+	writeBytes(t, filepath.Join(target, "Season 02", "nested", "extra.txt"), []byte("extra"))
+	season := int64(2)
+	result, err := replaceCandidate(candidate, target, "season", &season, true, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Errors) != 1 {
+		t.Fatalf("errors=%v", result.Errors)
+	}
+	want := "Candidate is missing 1 target file(s): extra.txt; pass --delete to replace anyway (--delete deletes nothing; target-unique files are moved into the backup)"
+	if result.Errors[0] != want {
+		t.Fatalf("error=%q want %q", result.Errors[0], want)
+	}
+	if PURE_ADD_NOTE != "pure add, no backup" || MERGE_NOTE != "no backup; nothing deleted or overwritten" {
+		t.Fatalf("notes = %q / %q", PURE_ADD_NOTE, MERGE_NOTE)
+	}
+}
+
 func escapeJSONPath(path string) string {
 	raw, _ := json.Marshal(path)
 	return strings.Trim(string(raw), `"`)
@@ -1284,13 +1307,17 @@ func TestDeployCommands(t *testing.T) {
 			return replaceResult{Destination: destination, Notes: []string{PURE_ADD_NOTE}, Errors: []string{}}, nil
 		})
 		argv := []string{"task", "deploy", "replace", "--candidate-root", "c", "--target-root", show, "--scope", "season", "--season", "2", "--job", jobPath2}
-		code, _ = runCLIPayloadMap(t, argv)
+		var payload output.Object
+		code, payload = runCLIPayloadMap(t, argv)
 		if code != 0 {
 			t.Fatalf("code=%d", code)
 		}
 		state = readJSONMap(t, jobPath2)
 		if state["target_root"] != show || state["stage"] != "done" {
 			t.Fatalf("state=%v", state)
+		}
+		if jsonOf(t, payloadList(payload, "notes")) != `["`+PURE_ADD_NOTE+`"]` {
+			t.Fatalf("notes=%s", jsonOf(t, payloadList(payload, "notes")))
 		}
 		entry := state["history"].([]any)
 		last := itemMap(entry[len(entry)-1])
@@ -1309,7 +1336,7 @@ func TestDeployCommands(t *testing.T) {
 				Errors:       []string{},
 			}, nil
 		})
-		code, payload := runCLIPayloadMap(t, replaceArgv(jobPath3))
+		code, payload = runCLIPayloadMap(t, replaceArgv(jobPath3))
 		if code != 0 {
 			t.Fatalf("code=%d", code)
 		}
@@ -1392,7 +1419,7 @@ func TestDeployCommands(t *testing.T) {
 		notes := payloadList(payload, "notes")
 		found := false
 		for _, note := range notes {
-			if strings.Contains(note.(string), "no backup; nothing deleted or overwritten") {
+			if note.(string) == MERGE_NOTE {
 				found = true
 			}
 		}

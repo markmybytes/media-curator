@@ -77,13 +77,14 @@ func ProbeRole(path string) (MediaRole, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, ffprobe, "-v", "error", "-show_entries", "stream=codec_type", "-of", "json", path)
+	argv := []string{ffprobe, "-v", "error", "-show_entries", "stream=codec_type", "-of", "json", path}
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	out, runErr := cmd.Output()
 	if runErr != nil {
 		if ctx.Err() == context.DeadlineExceeded {
-			return "", newErr("ffprobe failed for %s: Command timed out after 30 seconds", path)
+			return "", newErr("ffprobe failed for %s: %s", path, formatPopenTimeout(argv, 30))
 		}
 		var exitErr *exec.ExitError
 		if errors.As(runErr, &exitErr) {
@@ -127,6 +128,37 @@ func ProbeRole(path string) (MediaRole, error) {
 
 // ProbeRoleFunc is a test hook for ProbeRole.
 var ProbeRoleFunc = ProbeRole
+
+func pythonStringRepr(value string) string {
+	var b strings.Builder
+	b.WriteByte('\'')
+	for _, r := range value {
+		switch r {
+		case '\\':
+			b.WriteString(`\\`)
+		case '\'':
+			b.WriteString(`\'`)
+		case '\n':
+			b.WriteString(`\n`)
+		case '\r':
+			b.WriteString(`\r`)
+		case '\t':
+			b.WriteString(`\t`)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	b.WriteByte('\'')
+	return b.String()
+}
+
+func formatPopenTimeout(argv []string, seconds int) string {
+	parts := make([]string, len(argv))
+	for i, arg := range argv {
+		parts[i] = pythonStringRepr(arg)
+	}
+	return fmt.Sprintf("Command '[%s]' timed out after %d seconds", strings.Join(parts, ", "), seconds)
+}
 
 // ValidateClassification validates a classification before any file operation.
 func ValidateClassification(path string, classification FileClassification) error {

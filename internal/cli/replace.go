@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -19,9 +18,9 @@ import (
 
 const (
 	// PURE_ADD_NOTE marks a season-scope replace where only new files were added.
-	PURE_ADD_NOTE = "Pure add: no existing target files were replaced"
+	PURE_ADD_NOTE = "pure add, no backup"
 	// MERGE_NOTE marks a merge that overwrites nothing and deletes nothing.
-	MERGE_NOTE = "Merge: no backup; nothing deleted or overwritten"
+	MERGE_NOTE = "no backup; nothing deleted or overwritten"
 	// MERGE_COLLISION_PREVIEW limits collision paths printed by merge.
 	MERGE_COLLISION_PREVIEW = 5
 )
@@ -252,7 +251,9 @@ func inheritMissing(srcRoot, dstRoot string, result *replaceResult, dryRun bool)
 func collectStaysInPlace(candidateRoot, source string, result *replaceResult) {
 	requested := fileops.Resolve(source)
 	children := fileops.ListDir(candidateRoot)
-	sort.Slice(children, func(i, j int) bool { return fileops.Casefold(filepath.Base(children[i])) < fileops.Casefold(filepath.Base(children[j])) })
+	sort.Slice(children, func(i, j int) bool {
+		return fileops.Casefold(filepath.Base(children[i])) < fileops.Casefold(filepath.Base(children[j]))
+	})
 	for _, child := range children {
 		if !isDirPath(child) || !isSeasonNamed(child) {
 			continue
@@ -265,18 +266,14 @@ func collectStaysInPlace(candidateRoot, source string, result *replaceResult) {
 	}
 }
 
-func previewPaths(items []string, relativeTo string) string {
+func previewPaths(items []string, format func(string) string) string {
 	limit := MERGE_COLLISION_PREVIEW
 	if len(items) < limit {
 		limit = len(items)
 	}
 	names := make([]string, 0, limit)
 	for _, item := range items[:limit] {
-		rel, err := filepath.Rel(relativeTo, item)
-		if err != nil {
-			rel = item
-		}
-		names = append(names, rel)
+		names = append(names, format(item))
 	}
 	joined := strings.Join(names, ", ")
 	if len(items) > MERGE_COLLISION_PREVIEW {
@@ -330,7 +327,7 @@ func replaceCandidate(candidateRoot, targetRoot, scope string, season *int64, dr
 	result.Destination = destination
 	result.MissingFiles = blockingMissing(source, destination)
 	if len(result.MissingFiles) > 0 && !deleteFiles {
-		names := previewPaths(result.MissingFiles, destination)
+		names := previewPaths(result.MissingFiles, filepath.Base)
 		result.Errors = append(result.Errors, fmt.Sprintf(
 			"Candidate is missing %d target file(s): %s; pass --delete to replace anyway (--delete deletes nothing; target-unique files are moved into the backup)",
 			len(result.MissingFiles), names))
@@ -483,7 +480,13 @@ func mergeCandidate(candidateRoot, targetRoot string, season int64, dryRun bool)
 	if len(result.Collisions) > 0 {
 		result.Errors = append(result.Errors, fmt.Sprintf(
 			"Destination collision with different size (%d): %s; merge aborted before any write",
-			len(result.Collisions), previewPaths(result.Collisions, destination)))
+			len(result.Collisions), previewPaths(result.Collisions, func(item string) string {
+				rel, err := filepath.Rel(destination, item)
+				if err != nil {
+					return item
+				}
+				return rel
+			})))
 		return result, nil
 	}
 	if dryRun {
@@ -629,5 +632,3 @@ func mustGet(obj output.Object, key string) any {
 	v, _ := obj.Get(key)
 	return v
 }
-
-var _ = strconv.Itoa

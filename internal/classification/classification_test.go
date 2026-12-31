@@ -72,3 +72,16 @@ func TestAgentUnknownRoleRejected(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestTimeoutErrorMatchesSubprocessTimeoutExpired(t *testing.T) {
+	argv := []string{"ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "json", `C:\media\clip.bin`}
+	got := formatPopenTimeout(argv, 30)
+	want := `Command '['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'json', 'C:\\media\\clip.bin']' timed out after 30 seconds`
+	if got != want {
+		t.Fatalf("timeout text = %q, want %q", got, want)
+	}
+	err := newErr("ffprobe failed for %s: %s", "clip.bin", got)
+	if !strings.HasPrefix(err.Error(), "ffprobe failed for clip.bin: Command '['ffprobe', '-v', 'error'") {
+		t.Fatalf("wrapped err = %q", err.Error())
+	}
+}

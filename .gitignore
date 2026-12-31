@@ -36,3 +36,5 @@ go.work.sum
 /mc.exe
 dist/
 *.test
+__pycache__/
+*.pyc

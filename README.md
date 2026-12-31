@@ -59,6 +59,16 @@ go vet ./...
 
 Release binaries are stamped with `-X main.version=<tag>` from `var version = "dev"` in `cmd/mc/main.go`; `mc --version` reports it.
 
+## Releasing
+
+Tag a release after CI is green on `main` (the release workflow calls the reusable CI workflow from `@main`, so `main` must already contain it):
+
+```bash
+git tag v1.0.0 && git push origin v1.0.0
+```
+
+The workflow builds `mc_<os>_<arch>[.exe]` for windows/linux/darwin (amd64+arm64) and publishes them to a GitHub Release (`-alpha`/`-beta`/`-rc` tags become prereleases). Upgrade any installed `mc` by re-running `install.sh` / `install.bat` (or `go install …@latest`).
+
 ## License
 
 GPL-3. See [`LICENSE`](LICENSE).

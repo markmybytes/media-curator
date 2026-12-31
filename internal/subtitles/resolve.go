@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/markmybytes/media-curator/internal/fileops"
@@ -196,5 +195,3 @@ func ApplySubtitleRenames(stagingRoot string, renames []any, dryRun bool) Rename
 	}
 	return result
 }
-
-var _ = sort.Strings

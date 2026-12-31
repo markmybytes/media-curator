@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/markmybytes/media-curator/internal/fileops"
@@ -198,6 +197,3 @@ func StageCopy(source, stagingRoot string, opts StageOptions) StageResult {
 	}
 	return result
 }
-
-// sortStrings is local helper to avoid unused import if needed.
-var _ = sort.Strings
