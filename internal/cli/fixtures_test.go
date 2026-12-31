@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/markmybytes/media-curator/internal/classification"
+	"github.com/markmybytes/media-curator/internal/media"
 	"github.com/markmybytes/media-curator/internal/output"
 )
 
@@ -55,7 +55,7 @@ func TestInventorySmokeFixtures(t *testing.T) {
 				return nil
 			}
 			rel := filepath.ToSlash(relative)
-			classified := classification.ClassifyExtension(path)
+			classified := media.ClassifyExtension(path)
 			switch string(classified.Role) {
 			case "video":
 				expectedVideo[rel] = true

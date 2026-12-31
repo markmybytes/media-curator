@@ -1,6 +1,6 @@
 // Package inspect ports media_curator/features/inspect.py: ffprobe facts,
 // ffmpeg frame extraction and the three-state subtitle assessment.
-package inspect
+package media
 
 import (
 	"context"

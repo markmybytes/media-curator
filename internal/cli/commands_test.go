@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/markmybytes/media-curator/internal/fileops"
-	"github.com/markmybytes/media-curator/internal/inspect"
 	"github.com/markmybytes/media-curator/internal/mapping"
+	"github.com/markmybytes/media-curator/internal/media"
 	"github.com/markmybytes/media-curator/internal/nfo"
 	"github.com/markmybytes/media-curator/internal/organize"
 	"github.com/markmybytes/media-curator/internal/output"
@@ -579,7 +579,7 @@ func TestFramesAndProbeCommands(t *testing.T) {
 	})
 }
 
-type inspectFactsAlias = inspect.Facts
+type inspectFactsAlias = media.Facts
 type mappingEpisodeMap = mapping.EpisodeMap
 type syncClientIface = syncpkg.NotionClient
 

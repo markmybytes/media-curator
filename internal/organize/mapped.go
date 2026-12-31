@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/markmybytes/media-curator/internal/classification"
 	"github.com/markmybytes/media-curator/internal/fileops"
 	"github.com/markmybytes/media-curator/internal/mapping"
 	"github.com/markmybytes/media-curator/internal/media"
@@ -80,16 +79,16 @@ func unmappedVideoErrors(sourceRoot string, episodeMap *mapping.EpisodeMap) []st
 }
 
 func validateVideo(source string) (string, error) {
-	classificationResult := classification.ClassifyExtension(source)
-	if classificationResult.Role == classification.RoleUnknown {
-		probed, err := classification.ProbeRole(source)
+	classificationResult := media.ClassifyExtension(source)
+	if classificationResult.Role == media.RoleUnknown {
+		probed, err := media.ProbeRole(source)
 		if err != nil {
 			return "", err
 		}
-		if probed != classification.RoleVideo {
+		if probed != media.RoleVideo {
 			return "", fmt.Errorf("mapped file is not a video: %s", filepath.Base(source))
 		}
-	} else if classificationResult.Role != classification.RoleVideo {
+	} else if classificationResult.Role != media.RoleVideo {
 		return "", fmt.Errorf("mapped file is not a video: %s", filepath.Base(source))
 	}
 	return "", nil

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/markmybytes/media-curator/internal/inspect"
+	"github.com/markmybytes/media-curator/internal/media"
 )
 
 func probeJSON(t *testing.T, subtitleStreams int, duration *string) string {
@@ -32,24 +32,24 @@ func probeJSON(t *testing.T, subtitleStreams int, duration *string) string {
 }
 
 func TestProbeAvailableReflectsWhich(t *testing.T) {
-	swapValue(t, &inspect.LookPath, func(string) (string, error) { return "", errors.New("missing") })
-	if inspect.ProbeAvailable() {
+	swapValue(t, &media.LookPath, func(string) (string, error) { return "", errors.New("missing") })
+	if media.ProbeAvailable() {
 		t.Fatal("expected probe unavailable")
 	}
-	swapValue(t, &inspect.LookPath, func(string) (string, error) { return "/usr/bin/ffprobe", nil })
-	if !inspect.ProbeAvailable() {
+	swapValue(t, &media.LookPath, func(string) (string, error) { return "/usr/bin/ffprobe", nil })
+	if !media.ProbeAvailable() {
 		t.Fatal("expected probe available")
 	}
 }
 
 func TestProbeParsesMetadata(t *testing.T) {
 	var calls [][]string
-	swapValue(t, &inspect.LookPath, func(string) (string, error) { return "ffprobe", nil })
-	swapValue(t, &inspect.RunCommand, func(argv []string, timeout time.Duration) (string, string, int, error) {
+	swapValue(t, &media.LookPath, func(string) (string, error) { return "ffprobe", nil })
+	swapValue(t, &media.RunCommand, func(argv []string, timeout time.Duration) (string, string, int, error) {
 		calls = append(calls, argv)
 		return probeJSON(t, 2, strPtrForTest("1425.5")), "", 0, nil
 	})
-	facts, err := inspect.Probe("episode.mkv")
+	facts, err := media.Probe("episode.mkv")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,42 +91,42 @@ func TestProbeParsesMetadata(t *testing.T) {
 func strPtrForTest(s string) *string { return &s }
 
 func TestProbeMissingBinaryRaises(t *testing.T) {
-	swapValue(t, &inspect.LookPath, func(string) (string, error) { return "", errors.New("missing") })
-	if _, err := inspect.Probe("episode.mkv"); err == nil || !strings.Contains(err.Error(), "ffprobe") {
+	swapValue(t, &media.LookPath, func(string) (string, error) { return "", errors.New("missing") })
+	if _, err := media.Probe("episode.mkv"); err == nil || !strings.Contains(err.Error(), "ffprobe") {
 		t.Fatalf("expected ffprobe error, got %v", err)
 	}
 }
 
 func TestProbeFailureRaises(t *testing.T) {
-	swapValue(t, &inspect.LookPath, func(string) (string, error) { return "ffprobe", nil })
-	swapValue(t, &inspect.RunCommand, func(argv []string, timeout time.Duration) (string, string, int, error) {
+	swapValue(t, &media.LookPath, func(string) (string, error) { return "ffprobe", nil })
+	swapValue(t, &media.RunCommand, func(argv []string, timeout time.Duration) (string, string, int, error) {
 		return "", "boom", 1, nil
 	})
-	if _, err := inspect.Probe("episode.mkv"); err == nil || !strings.Contains(err.Error(), "boom") {
+	if _, err := media.Probe("episode.mkv"); err == nil || !strings.Contains(err.Error(), "boom") {
 		t.Fatalf("expected boom error, got %v", err)
 	}
 }
 
 func TestProbeInvalidJSONRaises(t *testing.T) {
-	swapValue(t, &inspect.LookPath, func(string) (string, error) { return "ffprobe", nil })
-	swapValue(t, &inspect.RunCommand, func(argv []string, timeout time.Duration) (string, string, int, error) {
+	swapValue(t, &media.LookPath, func(string) (string, error) { return "ffprobe", nil })
+	swapValue(t, &media.RunCommand, func(argv []string, timeout time.Duration) (string, string, int, error) {
 		return "not json", "", 0, nil
 	})
-	if _, err := inspect.Probe("episode.mkv"); err == nil || !strings.Contains(err.Error(), "invalid JSON") {
+	if _, err := media.Probe("episode.mkv"); err == nil || !strings.Contains(err.Error(), "invalid JSON") {
 		t.Fatalf("expected invalid JSON error, got %v", err)
 	}
 }
 
 func TestFramesUsesFractionalPositionsAndSeeksBeforeInput(t *testing.T) {
 	var calls [][]string
-	swapValue(t, &inspect.LookPath, func(string) (string, error) { return "ffmpeg", nil })
-	swapValue(t, &inspect.RunCommand, func(argv []string, timeout time.Duration) (string, string, int, error) {
+	swapValue(t, &media.LookPath, func(string) (string, error) { return "ffmpeg", nil })
+	swapValue(t, &media.RunCommand, func(argv []string, timeout time.Duration) (string, string, int, error) {
 		calls = append(calls, argv)
 		return "", "", 0, nil
 	})
 	outDir := t.TempDir()
 	runtime := 100.0
-	outputs, err := inspect.Frames("episode.mkv", []float64{0.0, 0.5, 1.0}, outDir, &runtime)
+	outputs, err := media.Frames("episode.mkv", []float64{0.0, 0.5, 1.0}, outDir, &runtime)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,15 +174,15 @@ func indexOf(items []string, target string) int {
 
 func TestFramesUsesProbeRuntimeWhenNotGiven(t *testing.T) {
 	var calls [][]string
-	swapValue(t, &inspect.LookPath, func(name string) (string, error) { return name, nil })
-	swapValue(t, &inspect.RunCommand, func(argv []string, timeout time.Duration) (string, string, int, error) {
+	swapValue(t, &media.LookPath, func(name string) (string, error) { return name, nil })
+	swapValue(t, &media.RunCommand, func(argv []string, timeout time.Duration) (string, string, int, error) {
 		calls = append(calls, argv)
 		if argv[0] == "ffprobe" {
 			return probeJSON(t, 0, strPtrForTest("60")), "", 0, nil
 		}
 		return "", "", 0, nil
 	})
-	if _, err := inspect.Frames("episode.mkv", []float64{0.25}, t.TempDir(), nil); err != nil {
+	if _, err := media.Frames("episode.mkv", []float64{0.25}, t.TempDir(), nil); err != nil {
 		t.Fatal(err)
 	}
 	var ffmpegCmd []string
@@ -197,58 +197,58 @@ func TestFramesUsesProbeRuntimeWhenNotGiven(t *testing.T) {
 }
 
 func TestFramesMissingFfmpegRaises(t *testing.T) {
-	swapValue(t, &inspect.LookPath, func(name string) (string, error) {
+	swapValue(t, &media.LookPath, func(name string) (string, error) {
 		if name == "ffmpeg" {
 			return "", errors.New("missing")
 		}
 		return "ffprobe", nil
 	})
 	runtime := 10.0
-	if _, err := inspect.Frames("episode.mkv", []float64{0.5}, t.TempDir(), &runtime); err == nil || !strings.Contains(err.Error(), "ffmpeg") {
+	if _, err := media.Frames("episode.mkv", []float64{0.5}, t.TempDir(), &runtime); err == nil || !strings.Contains(err.Error(), "ffmpeg") {
 		t.Fatalf("expected ffmpeg error, got %v", err)
 	}
 }
 
 func TestFramesMissingRuntimeRaises(t *testing.T) {
-	swapValue(t, &inspect.LookPath, func(name string) (string, error) { return name, nil })
-	swapValue(t, &inspect.RunCommand, func(argv []string, timeout time.Duration) (string, string, int, error) {
+	swapValue(t, &media.LookPath, func(name string) (string, error) { return name, nil })
+	swapValue(t, &media.RunCommand, func(argv []string, timeout time.Duration) (string, string, int, error) {
 		return probeJSON(t, 0, nil), "", 0, nil
 	})
-	if _, err := inspect.Frames("episode.mkv", []float64{0.5}, t.TempDir(), nil); err == nil || !strings.Contains(err.Error(), "runtime unknown") {
+	if _, err := media.Frames("episode.mkv", []float64{0.5}, t.TempDir(), nil); err == nil || !strings.Contains(err.Error(), "runtime unknown") {
 		t.Fatalf("expected runtime unknown error, got %v", err)
 	}
 }
 
 func TestFramesMissingFfprobeWithoutRuntimeRaises(t *testing.T) {
-	swapValue(t, &inspect.LookPath, func(name string) (string, error) {
+	swapValue(t, &media.LookPath, func(name string) (string, error) {
 		if name == "ffmpeg" {
 			return "ffmpeg", nil
 		}
 		return "", errors.New("missing")
 	})
-	if _, err := inspect.Frames("episode.mkv", []float64{0.5}, t.TempDir(), nil); err == nil || !strings.Contains(err.Error(), "ffprobe") {
+	if _, err := media.Frames("episode.mkv", []float64{0.5}, t.TempDir(), nil); err == nil || !strings.Contains(err.Error(), "ffprobe") {
 		t.Fatalf("expected ffprobe error, got %v", err)
 	}
 }
 
 func TestFramesRejectsOutOfRangePosition(t *testing.T) {
-	swapValue(t, &inspect.LookPath, func(name string) (string, error) { return name, nil })
+	swapValue(t, &media.LookPath, func(name string) (string, error) { return name, nil })
 	runtime := 10.0
-	if _, err := inspect.Frames("episode.mkv", []float64{1.5}, t.TempDir(), &runtime); err == nil || !strings.Contains(err.Error(), "between 0 and 1") {
+	if _, err := media.Frames("episode.mkv", []float64{1.5}, t.TempDir(), &runtime); err == nil || !strings.Contains(err.Error(), "between 0 and 1") {
 		t.Fatalf("expected range error, got %v", err)
 	}
 }
 
 func TestFramesFfmpegFailureRaises(t *testing.T) {
-	swapValue(t, &inspect.LookPath, func(name string) (string, error) { return name, nil })
-	swapValue(t, &inspect.RunCommand, func(argv []string, timeout time.Duration) (string, string, int, error) {
+	swapValue(t, &media.LookPath, func(name string) (string, error) { return name, nil })
+	swapValue(t, &media.RunCommand, func(argv []string, timeout time.Duration) (string, string, int, error) {
 		if argv[0] == "ffmpeg" {
 			return "", "bad seek", 1, nil
 		}
 		return "", "", 0, nil
 	})
 	runtime := 10.0
-	if _, err := inspect.Frames("episode.mkv", []float64{0.5}, t.TempDir(), &runtime); err == nil || !strings.Contains(err.Error(), "bad seek") {
+	if _, err := media.Frames("episode.mkv", []float64{0.5}, t.TempDir(), &runtime); err == nil || !strings.Contains(err.Error(), "bad seek") {
 		t.Fatalf("expected bad seek error, got %v", err)
 	}
 }

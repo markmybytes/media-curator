@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/markmybytes/media-curator/internal/inspect"
+	"github.com/markmybytes/media-curator/internal/media"
 	"github.com/markmybytes/media-curator/internal/notion"
 	"github.com/markmybytes/media-curator/internal/output"
 	"github.com/markmybytes/media-curator/internal/qbittorrent"
@@ -248,7 +248,7 @@ func TestInitCommandSemantics(t *testing.T) {
 		qb := &fakeQBit{}
 		swapValue(t, &newNotionClient, func() (notionAPI, error) { return fn, nil })
 		swapValue(t, &newQBitClient, func() (qbitAPI, error) { return qb, nil })
-		swapValue(t, &inspect.LookPath, func(string) (string, error) { return "/usr/bin/ffprobe", nil })
+		swapValue(t, &media.LookPath, func(string) (string, error) { return "/usr/bin/ffprobe", nil })
 		code, payload := runInitCLI(t, "--runtime-root", root, "--live")
 		if code != 0 {
 			t.Fatalf("code=%d errors=%v", code, payloadList(payload, "errors"))
@@ -323,7 +323,7 @@ func TestInitCommandSemantics(t *testing.T) {
 		base, _ := setupInitTest(t)
 		setInitSyncEnv(t)
 		root := makeRoot(t, base)
-		swapValue(t, &inspect.LookPath, func(string) (string, error) { return "", errors.New("missing") })
+		swapValue(t, &media.LookPath, func(string) (string, error) { return "", errors.New("missing") })
 		code, payload := runInitCLI(t, "--runtime-root", root)
 		if code != 0 {
 			t.Fatalf("code=%d", code)

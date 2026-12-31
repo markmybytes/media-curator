@@ -10,7 +10,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/markmybytes/media-curator/internal/inspect"
+	"github.com/markmybytes/media-curator/internal/media"
 	"github.com/markmybytes/media-curator/internal/output"
 	"github.com/markmybytes/media-curator/internal/qbittorrent"
 	workspace "github.com/markmybytes/media-curator/internal/workspace"
@@ -145,7 +145,7 @@ func buildInit(t *testing.T, tmpDir string) (int, any) {
 	swapValue(t, &newNotionClient, func() (notionAPI, error) { return fn, nil })
 	qb := &fakeQBit{}
 	swapValue(t, &newQBitClient, func() (qbitAPI, error) { return qb, nil })
-	swapValue(t, &inspect.LookPath, func(string) (string, error) { return "/usr/bin/ffprobe", nil })
+	swapValue(t, &media.LookPath, func(string) (string, error) { return "/usr/bin/ffprobe", nil })
 	swapValue(t, &workspace.ConfigPath, func() (string, bool) {
 		return filepath.Join(tmpDir, "home", "media-curator", "config.json"), true
 	})
@@ -373,16 +373,16 @@ func buildTaskSubtitlesResolveDryRun(t *testing.T, tmpDir string) (int, any) {
 }
 
 func buildProbeError(t *testing.T, tmpDir string) (int, any) {
-	swapValue(t, &probeFunc, func(path string) (inspect.Facts, error) {
-		return inspect.Facts{}, &inspect.InspectError{Message: "ffprobe failed for contract fixture"}
+	swapValue(t, &probeFunc, func(path string) (media.Facts, error) {
+		return media.Facts{}, &media.InspectError{Message: "ffprobe failed for contract fixture"}
 	})
 	code, payload := runCLIPayload(t, []string{"probe", filepath.Join(tmpDir, "episode.mkv")})
 	return code, payload
 }
 
 func buildFramesError(t *testing.T, tmpDir string) (int, any) {
-	swapValue(t, &probeFunc, func(path string) (inspect.Facts, error) {
-		return inspect.Facts{}, &inspect.InspectError{Message: "ffprobe failed for frames contract fixture"}
+	swapValue(t, &probeFunc, func(path string) (media.Facts, error) {
+		return media.Facts{}, &media.InspectError{Message: "ffprobe failed for frames contract fixture"}
 	})
 	swapValue(t, &framesFunc, func(path string, positions []float64, outDir string, runtime *float64) ([]string, error) {
 		t.Fatal("frames requested")

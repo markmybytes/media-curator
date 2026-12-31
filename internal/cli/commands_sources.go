@@ -7,10 +7,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/markmybytes/media-curator/internal/classification"
 	"github.com/markmybytes/media-curator/internal/diff"
 	"github.com/markmybytes/media-curator/internal/fileops"
-	"github.com/markmybytes/media-curator/internal/inspect"
+	"github.com/markmybytes/media-curator/internal/media"
 	"github.com/markmybytes/media-curator/internal/notion"
 	"github.com/markmybytes/media-curator/internal/output"
 	"github.com/markmybytes/media-curator/internal/qbittorrent"
@@ -19,8 +18,8 @@ import (
 )
 
 var (
-	probeFunc   = inspect.Probe
-	framesFunc  = inspect.Frames
+	probeFunc   = media.Probe
+	framesFunc  = media.Frames
 	tempDirFunc = os.TempDir
 )
 
@@ -298,7 +297,7 @@ func (a *app) inventoryCmd() *cobra.Command {
 				if !fileops.IsFile(path) || fileops.IsSymlink(path) {
 					continue
 				}
-				classificationValue := classification.ClassifyExtension(path)
+				classificationValue := media.ClassifyExtension(path)
 				rel, err := filepath.Rel(root, path)
 				if err != nil {
 					continue

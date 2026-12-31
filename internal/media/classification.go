@@ -1,5 +1,5 @@
 // Package classification ports media_curator/classification.py.
-package classification
+package media
 
 import (
 	"context"
@@ -10,8 +10,6 @@ import (
 	"os/exec"
 	"strings"
 	"time"
-
-	"github.com/markmybytes/media-curator/internal/media"
 )
 
 // MediaRole mirrors MediaRole StrEnum.
@@ -48,11 +46,11 @@ type FileClassification struct {
 func ClassifyExtension(path string) FileClassification {
 	role := RoleUnknown
 	switch {
-	case media.IsVideo(path):
+	case IsVideo(path):
 		role = RoleVideo
-	case media.IsAudio(path):
+	case IsAudio(path):
 		role = RoleAudio
-	case media.IsSubtitle(path):
+	case IsSubtitle(path):
 		role = RoleSubtitle
 	}
 	return FileClassification{Path: path, Role: role, Method: "extension"}

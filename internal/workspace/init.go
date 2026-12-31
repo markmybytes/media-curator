@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/markmybytes/media-curator/internal/fileops"
-	"github.com/markmybytes/media-curator/internal/inspect"
+	"github.com/markmybytes/media-curator/internal/media"
 	"github.com/markmybytes/media-curator/internal/notion"
 	"github.com/markmybytes/media-curator/internal/output"
 	"github.com/markmybytes/media-curator/internal/qbittorrent"
@@ -464,7 +464,7 @@ func RunInit(runtimeRoot string, opts InitOptions) InitReport {
 	}
 
 	if !opts.SkipFFmpegCheck {
-		available := inspect.ProbeAvailable()
+		available := media.ProbeAvailable()
 		detail := "missing (ffprobe not on PATH)"
 		if available {
 			detail = "available"
