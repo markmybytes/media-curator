@@ -7,14 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/markmybytes/media-curator/internal/config"
-	ctxpkg "github.com/markmybytes/media-curator/internal/context"
-	initpkg "github.com/markmybytes/media-curator/internal/init"
 	"github.com/markmybytes/media-curator/internal/inspect"
 	"github.com/markmybytes/media-curator/internal/notion"
 	"github.com/markmybytes/media-curator/internal/output"
 	"github.com/markmybytes/media-curator/internal/qbittorrent"
-	"github.com/markmybytes/media-curator/internal/templates"
+	workspace "github.com/markmybytes/media-curator/internal/workspace"
 )
 
 func setupInitTest(t *testing.T) (string, string) {
@@ -22,51 +19,51 @@ func setupInitTest(t *testing.T) (string, string) {
 	base := t.TempDir()
 	isolateMediaEnvIn(t, base)
 	configFile := filepath.Join(base, "home", "media-curator", "config.json")
-	readAt := func() (config.Config, error) {
+	readAt := func() (workspace.Config, error) {
 		raw, err := os.ReadFile(configFile)
 		if err != nil {
 			if os.IsNotExist(err) {
-				return config.Config{}, nil
+				return workspace.Config{}, nil
 			}
-			return config.Config{}, err
+			return workspace.Config{}, err
 		}
 		decoded, err := output.Decode(raw)
 		if err != nil {
-			return config.Config{}, err
+			return workspace.Config{}, err
 		}
 		cfg, ok := decoded.(output.Object)
 		if !ok {
-			return config.Config{}, errors.New("not a JSON object")
+			return workspace.Config{}, errors.New("not a JSON object")
 		}
 		for i := range cfg {
 			if s, isStr := cfg[i].Value.(string); isStr && s != "" {
 				switch cfg[i].Key {
 				case "runtime_root", "qbit_mount":
-					cfg[i].Value = config.NormalizePath(s)
+					cfg[i].Value = workspace.NormalizePath(s)
 				case "qbit_root":
-					cfg[i].Value = config.StripTrailingSeparators(s)
+					cfg[i].Value = workspace.StripTrailingSeparators(s)
 				}
 			}
 		}
 		return cfg, nil
 	}
-	swapValue(t, &initpkg.ConfigPath, func() (string, bool) { return configFile, true })
+	swapValue(t, &workspace.ConfigPath, func() (string, bool) { return configFile, true })
 	swapValue(t, &runtimeRootFrom, func(flag *string) (string, string) {
 		if flag != nil {
-			return config.NormalizePath(*flag), "flag"
+			return workspace.NormalizePath(*flag), "flag"
 		}
 		cfg, err := readAt()
 		if err == nil {
 			if value, ok := cfg.Get("runtime_root"); ok {
 				if s, isStr := value.(string); isStr && s != "" {
-					return config.NormalizePath(s), "config"
+					return workspace.NormalizePath(s), "config"
 				}
 			}
 		}
 		return "", ""
 	})
-	swapValue(t, &initpkg.ReadConfig, readAt)
-	swapValue(t, &initpkg.WriteConfig, func(path string, data config.Config) error {
+	swapValue(t, &workspace.ReadConfig, readAt)
+	swapValue(t, &workspace.WriteConfig, func(path string, data workspace.Config) error {
 		raw, err := output.Marshal(data)
 		if err != nil {
 			return err
@@ -127,7 +124,7 @@ func TestInitCommandSemantics(t *testing.T) {
 		if code != 1 {
 			t.Fatalf("code=%d", code)
 		}
-		normalizedMissing := config.NormalizePath(missing)
+		normalizedMissing := workspace.NormalizePath(missing)
 		errorsList := payloadList(payload, "errors")
 		if len(errorsList) == 0 || !strings.Contains(errorsList[0].(string), "runtime_root") || !strings.Contains(errorsList[0].(string), normalizedMissing) {
 			t.Fatalf("errors=%v", errorsList)
@@ -166,7 +163,7 @@ func TestInitCommandSemantics(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if string(content) != templates.ContextTemplate() || !strings.Contains(string(content), "STATUS: template") ||
+		if string(content) != workspace.ContextTemplate() || !strings.Contains(string(content), "STATUS: template") ||
 			!strings.Contains(string(content), "## Ignored") || !strings.Contains(string(content), "## Notes") ||
 			strings.Contains(string(content), "## Environment") {
 			t.Fatalf("template content mismatch")
@@ -203,10 +200,10 @@ func TestInitCommandSemantics(t *testing.T) {
 			t.Fatalf("code=%d", code)
 		}
 		layout := getObj(payload, "layout")
-		if jobFiles, _ := layout.Get("job_files"); jobFiles != config.NormalizePath(filepath.Join(root, ".media-curator", "jobs")) {
+		if jobFiles, _ := layout.Get("job_files"); jobFiles != workspace.NormalizePath(filepath.Join(root, ".media-curator", "jobs")) {
 			t.Fatalf("job_files=%v", jobFiles)
 		}
-		if pattern, _ := layout.Get("staging_pattern"); pattern != config.NormalizePath(filepath.Join(root, ".media-curator", "staging"))+"/<job_id>/" {
+		if pattern, _ := layout.Get("staging_pattern"); pattern != workspace.NormalizePath(filepath.Join(root, ".media-curator", "staging"))+"/<job_id>/" {
 			t.Fatalf("pattern=%v", pattern)
 		}
 		dirs := payloadList(layout, "top_level_dirs")
@@ -335,7 +332,7 @@ func TestInitCommandSemantics(t *testing.T) {
 		if ok, _ := checks["ffmpeg"].Get("ok"); ok != false {
 			t.Fatalf("ffmpeg=%v", checks["ffmpeg"])
 		}
-		report := initpkg.RunInit(root, initpkg.Options{Live: false, SkipFFmpegCheck: true})
+		report := workspace.RunInit(root, workspace.InitOptions{Live: false, SkipFFmpegCheck: true})
 		for _, item := range report.Checks {
 			if name, _ := item.Get("name"); name == "ffmpeg" {
 				t.Fatal("ffmpeg check should be skipped")
@@ -374,7 +371,7 @@ func TestInitCommandSemantics(t *testing.T) {
 			t.Fatalf("code=%d", code)
 		}
 		cfg := readJSONMap(t, configFile)
-		if cfg["runtime_root"] != config.NormalizePath(root) {
+		if cfg["runtime_root"] != workspace.NormalizePath(root) {
 			t.Fatalf("config=%v", cfg)
 		}
 		share, err := os.ReadFile(filepath.Join(root, ".media-curator", ".env"))
@@ -424,8 +421,8 @@ func TestInitCommandSemantics(t *testing.T) {
 			t.Fatalf("code=%d errors=%v", code, payloadList(payload, "errors"))
 		}
 		cfg := readJSONMap(t, configFile2)
-		if cfg["custom"] != "keep" || cfg["runtime_root"] != config.NormalizePath(root2) ||
-			cfg["qbit_mount"] != config.NormalizePath(mount) || cfg["qbit_root"] != "/downloads" {
+		if cfg["custom"] != "keep" || cfg["runtime_root"] != workspace.NormalizePath(root2) ||
+			cfg["qbit_mount"] != workspace.NormalizePath(mount) || cfg["qbit_root"] != "/downloads" {
 			t.Fatalf("cfg=%v", cfg)
 		}
 	})
@@ -458,7 +455,7 @@ func TestInitCommandSemantics(t *testing.T) {
 		configFile2base, configFile2 := setupInitTest(t)
 		setInitSyncEnv(t)
 		root2 := makeRoot(t, configFile2base)
-		writeBytes(t, configFile2, []byte(`{"runtime_root":"`+config.NormalizePath(root2)+`","qbit_mount":"/elsewhere"}`))
+		writeBytes(t, configFile2, []byte(`{"runtime_root":"`+workspace.NormalizePath(root2)+`","qbit_mount":"/elsewhere"}`))
 		code, payload = runInitCLI(t, "--runtime-root", root2, "--qbit-mount", filepath.Join(configFile2base, "qb"))
 		if code != 0 {
 			t.Fatalf("code=%d", code)
@@ -478,7 +475,7 @@ func TestInitCommandSemantics(t *testing.T) {
 		base, _ := setupInitTest(t)
 		setInitSyncEnv(t)
 		root := makeRoot(t, base)
-		swapValue(t, &initpkg.ConfigPath, func() (string, bool) { return "", false })
+		swapValue(t, &workspace.ConfigPath, func() (string, bool) { return "", false })
 		code, payload := runInitCLI(t, "--runtime-root", root)
 		if code != 0 {
 			t.Fatalf("code=%d", code)
@@ -514,7 +511,7 @@ func TestInitCommandSemantics(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("code=%d", code)
 		}
-		if runtimeRoot, _ := payload.Get("runtime_root"); runtimeRoot != config.NormalizePath(root) {
+		if runtimeRoot, _ := payload.Get("runtime_root"); runtimeRoot != workspace.NormalizePath(root) {
 			t.Fatalf("runtime_root=%v", runtimeRoot)
 		}
 		configured := filepath.Join(base, "configured")
@@ -525,7 +522,7 @@ func TestInitCommandSemantics(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("code=%d", code)
 		}
-		if runtimeRoot, _ := payload.Get("runtime_root"); runtimeRoot != config.NormalizePath(flagged) {
+		if runtimeRoot, _ := payload.Get("runtime_root"); runtimeRoot != workspace.NormalizePath(flagged) {
 			t.Fatalf("runtime_root=%v", runtimeRoot)
 		}
 	})
@@ -554,7 +551,7 @@ type failingNotion struct{ err error }
 func (f *failingNotion) QueryDataSource(dataSourceID string, opts notion.QueryOptions) (map[string]any, error) {
 	return nil, f.err
 }
-func (f *failingNotion) GetPage(pageID string) (map[string]any, error)          { return nil, f.err }
+func (f *failingNotion) GetPage(pageID string) (map[string]any, error) { return nil, f.err }
 func (f *failingNotion) UpdatePageProperties(pageID string, p map[string]any) (map[string]any, error) {
 	return nil, f.err
 }
@@ -595,7 +592,7 @@ func TestContextInitCommand(t *testing.T) {
 			t.Fatalf("payload=%v", payload)
 		}
 		text := content.(string)
-		for _, want := range []string{"STATUS: template", "## Ignored", "## Notes", "- " + ctxpkg.Today() + ": NAS mount is Z:"} {
+		for _, want := range []string{"STATUS: template", "## Ignored", "## Notes", "- " + workspace.Today() + ": NAS mount is Z:"} {
 			if !strings.Contains(text, want) {
 				t.Fatalf("content missing %q: %s", want, text)
 			}
@@ -630,7 +627,7 @@ func TestContextInitCommand(t *testing.T) {
 		}
 		raw, _ := os.ReadFile(target)
 		text := string(raw)
-		today := ctxpkg.Today()
+		today := workspace.Today()
 		noteLines := 0
 		for _, line := range strings.Split(text, "\n") {
 			if strings.Contains(line, "line one") || strings.Contains(line, "line two") {
@@ -644,7 +641,7 @@ func TestContextInitCommand(t *testing.T) {
 			t.Fatalf("notes placement wrong:\n%s", text)
 		}
 		target2 := filepath.Join(dir, "CONTEXT2.md")
-		writeBytes(t, target2, []byte(templates.ContextTemplate()))
+		writeBytes(t, target2, []byte(workspace.ContextTemplate()))
 		code, _ = runCLIPayloadMap(t, []string{"context", "init", "--file", target2})
 		if code != 0 {
 			t.Fatalf("template copy code=%d", code)
@@ -687,7 +684,7 @@ func TestContextInitCommand(t *testing.T) {
 		}
 		raw, _ = os.ReadFile(target)
 		text := string(raw)
-		if !strings.Contains(text, "- "+ctxpkg.Today()+": new fact") || !strings.Contains(text, "- old note") {
+		if !strings.Contains(text, "- "+workspace.Today()+": new fact") || !strings.Contains(text, "- old note") {
 			t.Fatalf("text=%s", text)
 		}
 		if strings.Index(text, "- old note") >= strings.Index(text, "new fact") ||

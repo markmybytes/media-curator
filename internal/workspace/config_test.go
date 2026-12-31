@@ -1,4 +1,4 @@
-package config
+package workspace
 
 import (
 	"os"
@@ -8,9 +8,9 @@ import (
 
 func withConfigPath(t *testing.T, path string) {
 	t.Helper()
-	original := configPathFunc
-	configPathFunc = func() (string, bool) { return path, true }
-	t.Cleanup(func() { configPathFunc = original })
+	original := ConfigPath
+	ConfigPath = func() (string, bool) { return path, true }
+	t.Cleanup(func() { ConfigPath = original })
 }
 
 func TestNormalizePathCases(t *testing.T) {

@@ -1,5 +1,5 @@
 // Package templates embeds the packaged CONTEXT and env templates.
-package templates
+package workspace
 
 import _ "embed"
 

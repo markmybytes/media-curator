@@ -10,11 +10,10 @@ import (
 	"sort"
 	"testing"
 
-	initpkg "github.com/markmybytes/media-curator/internal/init"
 	"github.com/markmybytes/media-curator/internal/inspect"
 	"github.com/markmybytes/media-curator/internal/output"
-	preflightpkg "github.com/markmybytes/media-curator/internal/preflight"
 	"github.com/markmybytes/media-curator/internal/qbittorrent"
+	workspace "github.com/markmybytes/media-curator/internal/workspace"
 )
 
 type contractBuilder func(t *testing.T, tmpDir string) (int, any)
@@ -147,7 +146,7 @@ func buildInit(t *testing.T, tmpDir string) (int, any) {
 	qb := &fakeQBit{}
 	swapValue(t, &newQBitClient, func() (qbitAPI, error) { return qb, nil })
 	swapValue(t, &inspect.LookPath, func(string) (string, error) { return "/usr/bin/ffprobe", nil })
-	swapValue(t, &initpkg.ConfigPath, func() (string, bool) {
+	swapValue(t, &workspace.ConfigPath, func() (string, bool) {
 		return filepath.Join(tmpDir, "home", "media-curator", "config.json"), true
 	})
 	code, payload := runCLIPayload(t, []string{"init", "--runtime-root", runtimeRoot, "--live"})
@@ -176,7 +175,7 @@ func buildPreflight(t *testing.T, tmpDir string) (int, any) {
 		t.Fatal("config path unavailable")
 	}
 	writeJSONFile(t, configPath, map[string]any{"runtime_root": root})
-	swapValue(t, &preflightpkg.LookPath, func(string) (string, error) { return "", errors.New("missing") })
+	swapValue(t, &workspace.LookPath, func(string) (string, error) { return "", errors.New("missing") })
 	code, payload := runCLIPayload(t, []string{"preflight"})
 	return code, payload
 }

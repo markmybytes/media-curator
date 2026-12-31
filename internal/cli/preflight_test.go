@@ -7,11 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/markmybytes/media-curator/internal/config"
 	"github.com/markmybytes/media-curator/internal/notion"
 	"github.com/markmybytes/media-curator/internal/output"
-	preflightpkg "github.com/markmybytes/media-curator/internal/preflight"
 	"github.com/markmybytes/media-curator/internal/qbittorrent"
+	workspace "github.com/markmybytes/media-curator/internal/workspace"
 )
 
 func setupPreflightTest(t *testing.T) string {
@@ -27,42 +26,42 @@ func setupPreflightTest(t *testing.T) string {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chdir(oldWd) })
-	swapValue(t, &preflightpkg.LookPath, func(string) (string, error) { return "", errors.New("missing") })
+	swapValue(t, &workspace.LookPath, func(string) (string, error) { return "", errors.New("missing") })
 	configFile := filepath.Join(base, "home", "media-curator", "config.json")
-	loadCfg := func() config.Config {
+	loadCfg := func() workspace.Config {
 		raw, err := os.ReadFile(configFile)
 		if err != nil {
-			return config.Config{}
+			return workspace.Config{}
 		}
 		decoded, err := output.Decode(raw)
 		if err != nil {
-			return config.Config{}
+			return workspace.Config{}
 		}
 		cfg, ok := decoded.(output.Object)
 		if !ok {
-			return config.Config{}
+			return workspace.Config{}
 		}
 		for i := range cfg {
 			if s, isStr := cfg[i].Value.(string); isStr && s != "" {
 				switch cfg[i].Key {
 				case "runtime_root", "qbit_mount":
-					cfg[i].Value = config.NormalizePath(s)
+					cfg[i].Value = workspace.NormalizePath(s)
 				case "qbit_root":
-					cfg[i].Value = config.StripTrailingSeparators(s)
+					cfg[i].Value = workspace.StripTrailingSeparators(s)
 				}
 			}
 		}
 		return cfg
 	}
-	swapValue(t, &preflightpkg.LoadConfig, loadCfg)
-	swapValue(t, &preflightpkg.RuntimeRootFrom, func(flag *string) (string, string) {
+	swapValue(t, &workspace.LoadConfig, loadCfg)
+	swapValue(t, &workspace.RuntimeRootFrom, func(flag *string) (string, string) {
 		if flag != nil {
-			return config.NormalizePath(*flag), "flag"
+			return workspace.NormalizePath(*flag), "flag"
 		}
 		cfg := loadCfg()
 		if value, ok := cfg.Get("runtime_root"); ok {
 			if s, isStr := value.(string); isStr && s != "" {
-				return config.NormalizePath(s), "config"
+				return workspace.NormalizePath(s), "config"
 			}
 		}
 		return "", ""
@@ -225,7 +224,7 @@ func TestPreflightStates(t *testing.T) {
 		if source, _ := payloadString(payload, "runtime_root_source"); source != "config" {
 			t.Fatalf("source=%s", source)
 		}
-		if value, _ := payloadString(payload, "runtime_root"); value != config.NormalizePath(root) {
+		if value, _ := payloadString(payload, "runtime_root"); value != workspace.NormalizePath(root) {
 			t.Fatalf("root=%s", value)
 		}
 		configured := filepath.Join(base, "configured")
@@ -237,7 +236,7 @@ func TestPreflightStates(t *testing.T) {
 		if source, _ := payloadString(payload, "runtime_root_source"); source != "flag" {
 			t.Fatalf("source=%s", source)
 		}
-		if value, _ := payloadString(payload, "runtime_root"); value != config.NormalizePath(flagged) {
+		if value, _ := payloadString(payload, "runtime_root"); value != workspace.NormalizePath(flagged) {
 			t.Fatalf("root=%s", value)
 		}
 	})
@@ -250,7 +249,7 @@ func TestPreflightStates(t *testing.T) {
 		if code != 1 {
 			t.Fatalf("code=%d", code)
 		}
-		missingText := config.NormalizePath(missing)
+		missingText := workspace.NormalizePath(missing)
 		wantMessage := "runtime_root=" + missingText + " (from config) is not an existing directory on this host. " +
 			"Ask the user to confirm this host's mount path. Do not run init or any task until " +
 			"it exists." + setupSuffix(allSetupItems...)
@@ -287,7 +286,7 @@ func TestPreflightStates(t *testing.T) {
 		if state, _ := payloadString(payload, "state"); state != "needs_init" {
 			t.Fatalf("state=%s", state)
 		}
-		rootText := config.NormalizePath(root)
+		rootText := workspace.NormalizePath(root)
 		wantMessage := rootText + " has no .media-curator/ directory. Ask the user: create a new runtime " +
 			"data root at this path, or use another path. Recommended default: place " +
 			".media-curator/ under the library root (the media share root), e.g. " +
@@ -297,7 +296,7 @@ func TestPreflightStates(t *testing.T) {
 			t.Fatalf("message=%q want=%q", message, wantMessage)
 		}
 		ctx := getObj(payload, "context")
-		if path, _ := ctx.Get("path"); path != config.NormalizePath(filepath.Join(root, ".media-curator", "CONTEXT.md")) {
+		if path, _ := ctx.Get("path"); path != workspace.NormalizePath(filepath.Join(root, ".media-curator", "CONTEXT.md")) {
 			t.Fatalf("context path=%v", path)
 		}
 		if filled, _ := ctx.Get("filled"); filled != false {
@@ -319,8 +318,8 @@ func TestPreflightStates(t *testing.T) {
 		_ = os.MkdirAll(meta, 0o777)
 		contextPath := filepath.Join(meta, "CONTEXT.md")
 		writePreflightConfig(t, base, map[string]any{"runtime_root": root})
-		contextText := config.NormalizePath(contextPath)
-		rootText := config.NormalizePath(root)
+		contextText := workspace.NormalizePath(contextPath)
+		rootText := workspace.NormalizePath(root)
 		wantMessage := "CONTEXT.md at " + contextText + " is missing or still has the STATUS: template line. " +
 			"Ask the user about any names to add under Ignored and any notes to add under Notes; " +
 			"remove the STATUS: template line only after the user approves. Missing file: " +
@@ -409,7 +408,7 @@ func TestPreflightStates(t *testing.T) {
 		if missing := payloadList(cfg, "missing"); len(missing) != 0 {
 			t.Fatalf("missing=%v", missing)
 		}
-		swapValue(t, &preflightpkg.LookPath, func(name string) (string, error) {
+		swapValue(t, &workspace.LookPath, func(name string) (string, error) {
 			return "/usr/bin/" + name, nil
 		})
 		code, payload = runPreflight(t)
@@ -459,7 +458,7 @@ func TestPreflightStates(t *testing.T) {
 			[]byte("MC_NOTION_TOKEN=share\nMC_NOTION_DATA_SOURCE_ID=d\nMC_QBIT_URL=http://qb:8080\n"))
 		code, payload := runPreflight(t)
 		if code != 0 {
-				t.Fatalf("code=%d message=%v", code, getVal(payload, "message"))
+			t.Fatalf("code=%d message=%v", code, getVal(payload, "message"))
 		}
 		// missing config items only, mount directory check
 		writePreflightConfig(t, base, map[string]any{"runtime_root": root})
@@ -473,7 +472,7 @@ func TestPreflightStates(t *testing.T) {
 		_, payload = runPreflight(t)
 		missing := payloadList(getObj(payload, "config"), "missing")
 		found := false
-		want := "qbit_mount (config.json): not a directory: " + config.NormalizePath(missingDir)
+		want := "qbit_mount (config.json): not a directory: " + workspace.NormalizePath(missingDir)
 		for _, item := range missing {
 			if item == want {
 				found = true
@@ -505,7 +504,7 @@ func TestPreflightStates(t *testing.T) {
 			root := filepath.Join(base, "media")
 			_ = os.MkdirAll(root, 0o777)
 			writePreflightConfig(t, base, map[string]any{"runtime_root": root})
-			swapValue(t, &preflightpkg.LookPath, func(name string) (string, error) {
+			swapValue(t, &workspace.LookPath, func(name string) (string, error) {
 				if name == tc.present {
 					return "/usr/bin/" + name, nil
 				}
@@ -525,11 +524,11 @@ func TestPreflightStates(t *testing.T) {
 		root := readyRoot(t, base)
 		completeReadySetup(t, base, root)
 		seen := map[string]any{}
-		swapValue(t, &preflightpkg.NewNotionClient, func(cfg notion.NotionConfig) preflightpkg.NotionPingClient {
+		swapValue(t, &workspace.NewNotionClient, func(cfg notion.NotionConfig) workspace.NotionPingClient {
 			seen["notion_token"] = cfg.Token
 			return &preflightNotionFake{seen: seen}
 		})
-		swapValue(t, &preflightpkg.NewQBitClient, func(cfg qbittorrent.QBitConfig) (preflightpkg.QBitPingClient, error) {
+		swapValue(t, &workspace.NewQBitClient, func(cfg qbittorrent.QBitConfig) (workspace.QBitPingClient, error) {
 			seen["qbit_url"] = cfg.BaseURL
 			return &preflightQBitFake{}, nil
 		})
@@ -560,10 +559,10 @@ func TestPreflightStates(t *testing.T) {
 		base := setupPreflightTest(t)
 		root := readyRoot(t, base)
 		completeReadySetup(t, base, root)
-		swapValue(t, &preflightpkg.NewNotionClient, func(cfg notion.NotionConfig) preflightpkg.NotionPingClient {
+		swapValue(t, &workspace.NewNotionClient, func(cfg notion.NotionConfig) workspace.NotionPingClient {
 			return &preflightNotionFake{err: errors.New("401 Unauthorized")}
 		})
-		swapValue(t, &preflightpkg.NewQBitClient, func(cfg qbittorrent.QBitConfig) (preflightpkg.QBitPingClient, error) {
+		swapValue(t, &workspace.NewQBitClient, func(cfg qbittorrent.QBitConfig) (workspace.QBitPingClient, error) {
 			return &preflightQBitFake{err: errors.New("connection refused")}, nil
 		})
 		code, payload := runPreflight(t, "--live")

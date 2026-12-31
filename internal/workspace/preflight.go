@@ -1,5 +1,5 @@
-// Package preflight ports media_curator/preflight.py: read-only host setup state.
-package preflight
+// Package workspace ports media_curator config, init, preflight and CONTEXT.md logic.
+package workspace
 
 import (
 	"errors"
@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/markmybytes/media-curator/internal/config"
-	initpkg "github.com/markmybytes/media-curator/internal/init"
 	"github.com/markmybytes/media-curator/internal/fileops"
 	"github.com/markmybytes/media-curator/internal/notion"
 	"github.com/markmybytes/media-curator/internal/output"
@@ -35,11 +33,11 @@ const (
 		"Ask the user about any names to add under Ignored and any notes to add under Notes; " +
 		"remove the STATUS: template line only after the user approves. " +
 		"Missing file: run init --runtime-root %s first. Start no task before this is done."
-	readyMessage             = "Host is ready. Report the observed state and suggest one next step. Write nothing before the user approves."
-	setupIncompleteSuffix    = " Setup incomplete. Ask the user for: %s before any task."
-	notionTokenEnv           = "MC_NOTION_TOKEN"
-	notionDataSourceEnv      = "MC_NOTION_DATA_SOURCE_ID"
-	qbitURLEnv               = "MC_QBIT_URL"
+	readyMessage          = "Host is ready. Report the observed state and suggest one next step. Write nothing before the user approves."
+	setupIncompleteSuffix = " Setup incomplete. Ask the user for: %s before any task."
+	notionTokenEnv        = "MC_NOTION_TOKEN"
+	notionDataSourceEnv   = "MC_NOTION_DATA_SOURCE_ID"
+	qbitURLEnv            = "MC_QBIT_URL"
 )
 
 var requiredSecrets = []string{notionTokenEnv, notionDataSourceEnv, qbitURLEnv}
@@ -47,24 +45,8 @@ var requiredSecrets = []string{notionTokenEnv, notionDataSourceEnv, qbitURLEnv}
 // Secret resolves a secret name from the real environment or share env.
 type Secret func(name string) *string
 
-// NotionPingClient is the minimal Notion client used by a live ping.
-type NotionPingClient interface {
-	QueryDataSource(dataSourceID string, opts notion.QueryOptions) (map[string]any, error)
-}
-
-// QBitPingClient is the minimal qBittorrent client used by a live ping.
-type QBitPingClient interface {
-	Torrents(hashes []string) ([]qbittorrent.TorrentStatus, error)
-}
-
 // LookPath is a test hook for shutil.which.
 var LookPath = exec.LookPath
-
-// LoadConfig and RuntimeRootFrom are test hooks for the config package.
-var (
-	LoadConfig      = config.LoadConfig
-	RuntimeRootFrom = config.RuntimeRootFrom
-)
 
 // NewNotionClient is a test hook for NotionClient construction during pings.
 var NewNotionClient = func(cfg notion.NotionConfig) NotionPingClient {
@@ -106,7 +88,7 @@ func resolveEnvSource(name string, shareText *string) *string {
 		return &source
 	}
 	if shareText != nil && *shareText != "" {
-		if value, ok := initpkg.EnvFileValue(*shareText, name); ok && value != "" {
+		if value, ok := EnvFileValue(*shareText, name); ok && value != "" {
 			source := "share env"
 			return &source
 		}
@@ -120,7 +102,7 @@ func secretResolver(shareText *string) Secret {
 			return &value
 		}
 		if shareText != nil && *shareText != "" {
-			if value, ok := initpkg.EnvFileValue(*shareText, name); ok && value != "" {
+			if value, ok := EnvFileValue(*shareText, name); ok && value != "" {
 				return &value
 			}
 		}
@@ -133,7 +115,7 @@ func contextReady(path string) bool {
 	if err != nil {
 		return false
 	}
-	for _, line := range initpkg.SplitLines(string(data)) {
+	for _, line := range SplitLines(string(data)) {
 		if strings.Contains(line, "STATUS: template") {
 			return false
 		}
@@ -238,7 +220,7 @@ func configMissing(shareText *string, shareUnreadable bool) []string {
 		missing = append(missing, "qbit_mount (config.json)")
 	} else if mount, isStr := mountValue.(string); !isStr || mount == "" {
 		missing = append(missing, "qbit_mount (config.json)")
-	} else if !initpkg.IsDirExpanded(mount) {
+	} else if !IsDirExpanded(mount) {
 		missing = append(missing, fmt.Sprintf("qbit_mount (config.json): not a directory: %s", mount))
 	}
 	if qbitRootValue, ok := loaded.Get("qbit_root"); !ok {
@@ -269,14 +251,14 @@ func contextObject(path string, filled bool) output.Object {
 	return output.Obj("path", path, "filled", filled)
 }
 
-// Options configure one preflight run.
-type Options struct {
+// PreflightOptions configure one preflight run.
+type PreflightOptions struct {
 	RuntimeRootFlag *string
 	Live            bool
 }
 
 // Run performs the read-only preflight and returns the ordered payload.
-func Run(opts Options) output.Object {
+func Run(opts PreflightOptions) output.Object {
 	rawRoot, source := RuntimeRootFrom(opts.RuntimeRootFlag)
 	shareText, shareUnreadable := readShareEnv(rawRoot)
 	caps := capabilities(opts.Live, shareText)
@@ -294,7 +276,7 @@ func Run(opts Options) output.Object {
 		)
 	}
 	root := rawRoot
-	runtimeRoot := config.NormalizePath(rawRoot)
+	runtimeRoot := NormalizePath(rawRoot)
 	contextFile := filepath.Join(root, ".media-curator", "CONTEXT.md")
 	if !fileops.IsDir(root) {
 		missing := configMissing(shareText, shareUnreadable)
@@ -317,22 +299,22 @@ func Run(opts Options) output.Object {
 			"message", withSetupBlock(fmt.Sprintf(needsInitMessage, runtimeRoot, runtimeRoot), missing),
 			"runtime_root", runtimeRoot,
 			"runtime_root_source", source,
-			"context", contextObject(config.NormalizePath(contextFile), false),
+			"context", contextObject(NormalizePath(contextFile), false),
 			"top_level_dirs", []any{},
 			"config", configObject(missing),
 			"capabilities", caps,
 			"errors", []any{},
 		)
 	}
-	topLevel := initpkg.TopLevelDirs(root)
+	topLevel := TopLevelDirs(root)
 	if !contextReady(contextFile) {
 		missing := configMissing(shareText, shareUnreadable)
 		return output.Obj(
 			"state", "needs_context",
-			"message", withSetupBlock(fmt.Sprintf(needsContextMessage, config.NormalizePath(contextFile), runtimeRoot), missing),
+			"message", withSetupBlock(fmt.Sprintf(needsContextMessage, NormalizePath(contextFile), runtimeRoot), missing),
 			"runtime_root", runtimeRoot,
 			"runtime_root_source", source,
-			"context", contextObject(config.NormalizePath(contextFile), false),
+			"context", contextObject(NormalizePath(contextFile), false),
 			"top_level_dirs", stringItems(topLevel),
 			"config", configObject(missing),
 			"capabilities", caps,
@@ -345,7 +327,7 @@ func Run(opts Options) output.Object {
 		"message", withSetupBlock(readyMessage, missing),
 		"runtime_root", runtimeRoot,
 		"runtime_root_source", source,
-		"context", contextObject(config.NormalizePath(contextFile), true),
+		"context", contextObject(NormalizePath(contextFile), true),
 		"top_level_dirs", stringItems(topLevel),
 		"config", configObject(missing),
 		"capabilities", caps,

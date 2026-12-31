@@ -15,11 +15,11 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"github.com/markmybytes/media-curator/internal/config"
 	"github.com/markmybytes/media-curator/internal/fileops"
 	"github.com/markmybytes/media-curator/internal/notion"
 	"github.com/markmybytes/media-curator/internal/output"
 	"github.com/markmybytes/media-curator/internal/qbittorrent"
+	"github.com/markmybytes/media-curator/internal/workspace"
 )
 
 // Execute runs the CLI and returns the process exit code.
@@ -198,7 +198,7 @@ func pathFlagPtr(cmd *cobra.Command, name string) *string {
 
 // loadShareEnv loads <runtime_root>/.media-curator/.env without overriding real env.
 func (a *app) loadShareEnv(cmd *cobra.Command) error {
-	runtimeRoot, _ := config.RuntimeRootFrom(pathFlagPtr(cmd, "runtime-root"))
+	runtimeRoot, _ := workspace.RuntimeRootFrom(pathFlagPtr(cmd, "runtime-root"))
 	if runtimeRoot == "" {
 		return nil
 	}
@@ -251,7 +251,7 @@ func splitEnvLines(text string) []string {
 	return lines
 }
 
-var runtimeRootFrom = config.RuntimeRootFrom
+var runtimeRootFrom = workspace.RuntimeRootFrom
 
 func configRuntimeRoot(cmd *cobra.Command) (*string, string) {
 	root, source := runtimeRootFrom(pathFlagPtr(cmd, "runtime-root"))
@@ -286,7 +286,7 @@ type pathFlag struct {
 func (f *pathFlag) String() string { return f.value }
 func (f *pathFlag) Type() string   { return "path" }
 func (f *pathFlag) Set(v string) error {
-	f.value = config.NormalizePath(v)
+	f.value = workspace.NormalizePath(v)
 	f.present = true
 	return nil
 }
@@ -318,7 +318,7 @@ func (f *qbitRootFlag) Set(v string) error {
 	if strings.TrimSpace(v) == "" {
 		return errors.New("must not be empty")
 	}
-	f.value = config.StripTrailingSeparators(v)
+	f.value = workspace.StripTrailingSeparators(v)
 	f.present = true
 	return nil
 }

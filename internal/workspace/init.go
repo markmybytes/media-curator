@@ -1,5 +1,5 @@
-// Package init ports media_curator/init.py: workspace setup and environment checks.
-package init
+// Package workspace ports media_curator config, init, preflight and CONTEXT.md logic.
+package workspace
 
 import (
 	"fmt"
@@ -8,27 +8,15 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/markmybytes/media-curator/internal/config"
 	"github.com/markmybytes/media-curator/internal/fileops"
 	"github.com/markmybytes/media-curator/internal/inspect"
 	"github.com/markmybytes/media-curator/internal/notion"
 	"github.com/markmybytes/media-curator/internal/output"
 	"github.com/markmybytes/media-curator/internal/qbittorrent"
-	"github.com/markmybytes/media-curator/internal/templates"
 )
 
 // RequiredEnv is the list of required secret names.
 var RequiredEnv = []string{"MC_NOTION_TOKEN", "MC_NOTION_DATA_SOURCE_ID", "MC_QBIT_URL"}
-
-// ConfigPath resolves the per-host config.json location; a test hook for the
-// config package's unexported override.
-var ConfigPath = config.ConfigPath
-
-// ReadConfig and WriteConfig are test hooks for the config package.
-var (
-	ReadConfig  = config.ReadConfig
-	WriteConfig = config.WriteConfig
-)
 
 // NotionPingClient is the minimal Notion client used by the live ping.
 type NotionPingClient interface {
@@ -40,8 +28,8 @@ type QBitPingClient interface {
 	Torrents(hashes []string) ([]qbittorrent.TorrentStatus, error)
 }
 
-// Options mirror the keyword arguments of run_init.
-type Options struct {
+// InitOptions mirror the keyword arguments of run_init.
+type InitOptions struct {
 	Live            bool
 	NotionClient    NotionPingClient
 	QBitClient      QBitPingClient
@@ -119,7 +107,7 @@ func ensureContextFile(target string, checks *[]output.Object, errors *[]string)
 		*checks = append(*checks, check("context_file", true, "already present "+target))
 		return
 	}
-	if err := os.WriteFile(target, []byte(templates.ContextTemplate()), 0o666); err != nil {
+	if err := os.WriteFile(target, []byte(contextTemplate), 0o666); err != nil {
 		*checks = append(*checks, check("context_file", false, fmt.Sprintf("cannot create %s: %s", target, err)))
 		*errors = append(*errors, fmt.Sprintf("Failed to create context file %s: %s", target, err))
 		return
@@ -201,14 +189,14 @@ func seedConfig(resolvedRoot string, qbitMount, qbitRoot *string, checks *[]outp
 	if data == nil {
 		data = output.Object{}
 	}
-	expectedRoot := config.NormalizePath(resolvedRoot)
+	expectedRoot := NormalizePath(resolvedRoot)
 	var expectedMount string
 	if qbitMount != nil {
-		expectedMount = config.NormalizePath(fileops.Resolve(ExpandUser(*qbitMount)))
+		expectedMount = NormalizePath(fileops.Resolve(ExpandUser(*qbitMount)))
 	}
 	var expectedQbitRoot string
 	if qbitRoot != nil {
-		expectedQbitRoot = config.StripTrailingSeparators(*qbitRoot)
+		expectedQbitRoot = StripTrailingSeparators(*qbitRoot)
 	}
 
 	rootAction := "already"
@@ -335,7 +323,7 @@ func seedShareEnv(resolvedRoot string, checks *[]output.Object, errors *[]string
 		*errors = append(*errors, fmt.Sprintf("Failed to create share env file %s: %s", shareEnv, err))
 		return
 	}
-	if err := os.WriteFile(shareEnv, []byte(templates.EnvSample()), 0o666); err != nil {
+	if err := os.WriteFile(shareEnv, []byte(envSample), 0o666); err != nil {
 		*checks = append(*checks, check("env_share", false, fmt.Sprintf("cannot create %s: %s", shareEnv, err)))
 		*errors = append(*errors, fmt.Sprintf("Failed to create share env file %s: %s", shareEnv, err))
 		return
@@ -386,10 +374,10 @@ func ExpandUser(value string) string {
 }
 
 // RunInit validates the workspace and creates its .media-curator directories.
-func RunInit(runtimeRoot string, opts Options) InitReport {
+func RunInit(runtimeRoot string, opts InitOptions) InitReport {
 	expanded := ExpandUser(runtimeRoot)
 	resolved := fileops.Resolve(expanded)
-	resolvedRoot := config.NormalizePath(resolved)
+	resolvedRoot := NormalizePath(resolved)
 	jobsDir := filepath.Join(resolved, ".media-curator", "jobs")
 	stagingDir := filepath.Join(resolved, ".media-curator", "staging")
 	contextFile := filepath.Join(resolved, ".media-curator", "CONTEXT.md")
@@ -413,8 +401,8 @@ func RunInit(runtimeRoot string, opts Options) InitReport {
 		topLevel = TopLevelDirs(resolved)
 	}
 	layout := Layout{
-		JobFiles:       config.NormalizePath(jobsDir),
-		StagingPattern: config.NormalizePath(stagingDir) + "/<job_id>/",
+		JobFiles:       NormalizePath(jobsDir),
+		StagingPattern: NormalizePath(stagingDir) + "/<job_id>/",
 		TopLevelDirs:   topLevel,
 	}
 

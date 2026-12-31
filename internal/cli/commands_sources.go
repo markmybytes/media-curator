@@ -8,16 +8,14 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/markmybytes/media-curator/internal/classification"
-	ctxpkg "github.com/markmybytes/media-curator/internal/context"
 	"github.com/markmybytes/media-curator/internal/diff"
 	"github.com/markmybytes/media-curator/internal/fileops"
-	initpkg "github.com/markmybytes/media-curator/internal/init"
 	"github.com/markmybytes/media-curator/internal/inspect"
 	"github.com/markmybytes/media-curator/internal/notion"
 	"github.com/markmybytes/media-curator/internal/output"
-	"github.com/markmybytes/media-curator/internal/preflight"
 	"github.com/markmybytes/media-curator/internal/qbittorrent"
 	statuspkg "github.com/markmybytes/media-curator/internal/status"
+	workspace "github.com/markmybytes/media-curator/internal/workspace"
 )
 
 var (
@@ -51,7 +49,7 @@ func (a *app) preflightCmd() *cobra.Command {
 		Long:  "Check this host's runtime data root setup (read-only)",
 		Args:  cobra.NoArgs,
 		RunE: a.run(func(cmd *cobra.Command, args []string) (int, error) {
-			payload := preflight.Run(preflight.Options{
+			payload := workspace.Run(workspace.PreflightOptions{
 				RuntimeRootFlag: pathFlagPtr(cmd, "runtime-root"),
 				Live:            live,
 			})
@@ -186,8 +184,8 @@ func (a *app) initCmd() *cobra.Command {
 		Long:  "Set up and verify the workspace environment",
 		Args:  cobra.NoArgs,
 		RunE: a.run(func(cmd *cobra.Command, args []string) (int, error) {
-			var notionClient initpkg.NotionPingClient
-			var qbitClient initpkg.QBitPingClient
+			var notionClient workspace.NotionPingClient
+			var qbitClient workspace.QBitPingClient
 			buildErrors := make([]string, 0)
 			if live {
 				if os.Getenv("MC_NOTION_TOKEN") != "" {
@@ -220,7 +218,7 @@ func (a *app) initCmd() *cobra.Command {
 				value := qbitRoot.value
 				qbitRootPtr = &value
 			}
-			report := initpkg.RunInit(*runtimeRoot, initpkg.Options{
+			report := workspace.RunInit(*runtimeRoot, workspace.InitOptions{
 				Live:         live,
 				NotionClient: notionClient,
 				QBitClient:   qbitClient,
@@ -264,7 +262,7 @@ func (a *app) contextCmd() *cobra.Command {
 			if err := requireFlags(cmd, "file"); err != nil {
 				return 0, err
 			}
-			result, err := ctxpkg.FillContextFile(file.value, notes.values, dryRun)
+			result, err := workspace.FillContextFile(file.value, notes.values, dryRun)
 			if err != nil {
 				return 0, err
 			}

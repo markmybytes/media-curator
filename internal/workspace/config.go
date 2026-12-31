@@ -1,6 +1,5 @@
-// Package config ports media_curator/config.py: per-host config.json location,
-// path normalization and runtime-root resolution.
-package config
+// Package workspace ports media_curator config, init, preflight and CONTEXT.md logic.
+package workspace
 
 import (
 	"errors"
@@ -21,9 +20,12 @@ var drivePath = regexp.MustCompile(`^[A-Za-z]:[\\/]`)
 var (
 	configPathKeys              = []string{"runtime_root", "qbit_mount"}
 	configTrailingSeparatorKeys = []string{"qbit_root"}
-	configPathFunc              = defaultConfigPath
 	errHomeDirectoryUnavailable = errors.New("home directory could not be resolved")
 )
+
+// ConfigPath returns the per-host config location:
+// ~/.config/media-curator/config.json on all platforms.
+var ConfigPath = defaultConfigPath
 
 // NormalizePath normalizes path text: forward slashes, forward-slash UNC and
 // no trailing separator. Backslash UNC and the mangled single-backslash form
@@ -81,10 +83,6 @@ func StripTrailingSeparators(value string) string {
 
 // ConfigPath returns the per-host config location:
 // ~/.config/media-curator/config.json on all platforms.
-func ConfigPath() (string, bool) {
-	return configPathFunc()
-}
-
 func defaultConfigPath() (string, bool) {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
@@ -96,7 +94,9 @@ func defaultConfigPath() (string, bool) {
 // ReadConfig returns (config, error); a missing file yields an empty config.
 // Path values are normalized: runtime_root and qbit_mount through NormalizePath,
 // qbit_root through StripTrailingSeparators.
-func ReadConfig() (Config, error) {
+var ReadConfig = readConfig
+
+func readConfig() (Config, error) {
 	path, ok := ConfigPath()
 	if !ok {
 		return Config{}, errHomeDirectoryUnavailable
@@ -138,14 +138,18 @@ func ReadConfig() (Config, error) {
 }
 
 // LoadConfig reads config.json; missing or invalid files read as an empty config.
-func LoadConfig() Config {
+var LoadConfig = loadConfig
+
+func loadConfig() Config {
 	cfg, _ := ReadConfig()
 	return cfg
 }
 
 // WriteConfig seeds/writes config.json like Python's init writer: UTF-8 JSON,
 // ensure_ascii=False, indent=2 and a trailing newline.
-func WriteConfig(path string, cfg Config) error {
+var WriteConfig = writeConfig
+
+func writeConfig(path string, cfg Config) error {
 	data, err := output.Marshal(cfg)
 	if err != nil {
 		return err
@@ -159,7 +163,9 @@ func WriteConfig(path string, cfg Config) error {
 
 // RuntimeRootFrom resolves the runtime root from the --runtime-root flag or
 // config.json. It returns (root, source) where an empty root means unset.
-func RuntimeRootFrom(flag *string) (string, string) {
+var RuntimeRootFrom = runtimeRootFrom
+
+func runtimeRootFrom(flag *string) (string, string) {
 	if flag != nil {
 		return NormalizePath(*flag), "flag"
 	}
