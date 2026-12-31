@@ -30,13 +30,6 @@ func inspectErr(format string, args ...any) error {
 	return &InspectError{Message: fmt.Sprintf(format, args...)}
 }
 
-// Embedded-subtitle filename tag vocabulary lives here only.
-var embeddedTags = []string{
-	"SRTx2", "ASSx2", "SRT", "ASS", "内嵌", "内封", "Sub(", "CHS&CHT", "簡日",
-}
-
-var externalTags = []string{"外挂", "外掛"}
-
 // LookPath is a test hook for shutil.which.
 var LookPath = exec.LookPath
 
@@ -120,12 +113,6 @@ func (f Facts) ToObject() output.Object {
 		"audio_streams", streams,
 		"subtitle_stream_count", f.SubtitleStreamCount,
 	)
-}
-
-// SubtitleState is the three-state embedded-subtitle assessment.
-type SubtitleState struct {
-	State  string
-	Reason string
 }
 
 // ProbeAvailable reports whether ffprobe is on PATH.
@@ -312,27 +299,4 @@ func Frames(path string, positions []float64, outDir string, runtimeSeconds *flo
 		outputs = append(outputs, outPath)
 	}
 	return outputs, nil
-}
-
-// SubtitleTrackState assesses embedded subtitles from ffprobe, falling back to
-// filename tags. Never raises on a missing ffprobe binary.
-func SubtitleTrackState(path string) SubtitleState {
-	if ProbeAvailable() {
-		if facts, err := Probe(path); err == nil {
-			return SubtitleState{State: "verified", Reason: fmt.Sprintf("embedded streams: %d", facts.SubtitleStreamCount)}
-		}
-	}
-	name := filepath.Base(path)
-	lowered := strings.ToLower(name)
-	for _, token := range embeddedTags {
-		if strings.Contains(lowered, strings.ToLower(token)) {
-			return SubtitleState{State: "inferred", Reason: "filename tag: " + token}
-		}
-	}
-	for _, tag := range externalTags {
-		if strings.Contains(name, tag) {
-			return SubtitleState{State: "uninferable", Reason: "external-sidecar marker"}
-		}
-	}
-	return SubtitleState{State: "uninferable", Reason: "no tag evidence"}
 }
