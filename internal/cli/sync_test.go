@@ -10,7 +10,6 @@ import (
 	"github.com/markmybytes/media-curator/internal/job"
 	"github.com/markmybytes/media-curator/internal/output"
 	statuspkg "github.com/markmybytes/media-curator/internal/status"
-	syncpkg "github.com/markmybytes/media-curator/internal/sync"
 )
 
 type syncUpdate struct {
@@ -118,7 +117,7 @@ func makeReport(jobs []output.Object, rows []output.Object, torrents []output.Ob
 	return report
 }
 
-func appliedTargets(result *syncpkg.Report) []string {
+func appliedTargets(result *statuspkg.SyncReport) []string {
 	out := make([]string, 0, len(result.Applied))
 	for _, item := range result.Applied {
 		value, _ := item.Get("to")
@@ -128,7 +127,7 @@ func appliedTargets(result *syncpkg.Report) []string {
 	return out
 }
 
-func plannedTargets(result *syncpkg.Report) []string {
+func plannedTargets(result *statuspkg.SyncReport) []string {
 	out := make([]string, 0, len(result.Planned))
 	for _, item := range result.Planned {
 		value, _ := item.Get("to")
@@ -138,7 +137,7 @@ func plannedTargets(result *syncpkg.Report) []string {
 	return out
 }
 
-func skipReasons(result *syncpkg.Report) []string {
+func skipReasons(result *statuspkg.SyncReport) []string {
 	out := make([]string, 0, len(result.Skipped))
 	for _, item := range result.Skipped {
 		value, _ := item.Get("reason")
@@ -188,7 +187,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	for _, current := range []string{"Todo", "Downloading"} {
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", current)},
 			[]output.Object{syncTorrent("h1", nil)},
@@ -204,7 +203,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	{ // stage does not write waiting subtitles
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"stage": "stage"})},
 			[]output.Object{syncRow("p1", "Downloaded")},
 			[]output.Object{syncTorrent("h1", nil)},
@@ -216,7 +215,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	{ // legacy waiting subtitles
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"stage": "stage"})},
 			[]output.Object{syncRow("p1", "待字幕")},
 			[]output.Object{syncTorrent("h1", nil)},
@@ -228,7 +227,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	{ // done stage marks complete
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"stage": "done", "verify_status": "passed"})},
 			[]output.Object{syncRow("p1", "Downloaded")},
 			[]output.Object{syncTorrent("h1", nil)},
@@ -240,7 +239,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	{ // done without verification
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"stage": "done"})},
 			[]output.Object{syncRow("p1", "Downloaded")},
 			[]output.Object{syncTorrent("h1", nil)},
@@ -252,7 +251,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	for _, state := range []string{"error", "missingFiles"} {
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", "Downloading")},
 			[]output.Object{syncTorrent("h1", map[string]any{"state": state, "complete": false})},
@@ -264,7 +263,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	{ // blocked recovers
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", "Blocked")},
 			[]output.Object{syncTorrent("h1", nil)},
@@ -276,7 +275,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	{ // blocked not rewritten
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", "Blocked")},
 			[]output.Object{syncTorrent("h1", map[string]any{"state": "error", "complete": false})},
@@ -288,7 +287,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	{ // broken torrent
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", "Downloading")},
 			[]output.Object{syncTorrent("h1", map[string]any{"state": "broken", "complete": false})},
@@ -307,7 +306,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 		{"verify", "uploading", true},
 	} {
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"stage": tc.stage, "verify_status": "passed"})},
 			[]output.Object{syncRow("p1", "Done")},
 			[]output.Object{syncTorrent("h1", map[string]any{"state": tc.state, "complete": tc.complete})},
@@ -319,7 +318,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	{ // already downloaded
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", "Downloaded")},
 			[]output.Object{syncTorrent("h1", nil)},
@@ -331,7 +330,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	{ // unmatched notion row
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"notion_page_id": "p9"})},
 			[]output.Object{syncRow("p1", "Downloading")},
 			[]output.Object{syncTorrent("h1", nil)},
@@ -343,7 +342,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	{ // missing torrent blocks
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"qbit_hash": "h9"})},
 			[]output.Object{syncRow("p1", "Downloading")},
 			[]output.Object{syncTorrent("h1", nil)},
@@ -365,7 +364,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	{ // missing torrent on done job is terminal skip
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"stage": "done", "verify_status": "passed", "qbit_hash": "h9"})},
 			[]output.Object{syncRow("p1", "Done")},
 			[]output.Object{syncTorrent("h1", nil)},
@@ -377,7 +376,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	{ // dry run missing torrent plans blocked
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"qbit_hash": "h9"})},
 			[]output.Object{syncRow("p1", "Downloading")},
 			[]output.Object{},
@@ -393,7 +392,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	{ // dry run plans without applying
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", "Downloading")},
 			[]output.Object{syncTorrent("h1", nil)},
@@ -406,7 +405,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 	{ // failed patch continues remaining writes
 		client := newSyncNotion()
 		client.failPages = map[string]bool{"p1": true}
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{
 				syncJobObj("c1", map[string]any{"job_id": "c1", "notion_page_id": "p1", "qbit_hash": "h1"}),
 				syncJobObj("c2", map[string]any{"job_id": "c2", "notion_page_id": "p2", "qbit_hash": "h2"}),
@@ -427,7 +426,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	{ // property payload select only
 		client := newSyncNotion()
-		syncpkg.SyncStatus(makeReport(
+		statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", "Downloading")},
 			[]output.Object{syncTorrent("h1", nil)},
@@ -437,7 +436,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	{ // torrent name filled from job
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"qbit_name": "Release One"})},
 			[]output.Object{syncRow("p1", "Downloading")},
 			[]output.Object{syncTorrent("h1", nil)},
@@ -454,7 +453,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 	{ // appends second torrent name without rewriting
 		client := newSyncNotion()
 		client.torrentNames = "Release One"
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"qbit_name": "Release Two"})},
 			[]output.Object{syncRow("p1", "Downloaded")},
 			[]output.Object{syncTorrent("h1", nil)},
@@ -471,7 +470,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 	{ // rerun torrent name is noop
 		client := newSyncNotion()
 		client.torrentNames = "Release One"
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"qbit_name": "Release One"})},
 			[]output.Object{syncRow("p1", "Downloaded")},
 			[]output.Object{syncTorrent("h1", nil)},
@@ -489,7 +488,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 			} else {
 				client.failTorrentPages = map[string]bool{"p1": true}
 			}
-			result := syncpkg.SyncStatus(makeReport(
+			result := statuspkg.SyncStatus(makeReport(
 				[]output.Object{syncJobObj("c1", map[string]any{"qbit_name": "Release One"})},
 				[]output.Object{syncRow("p1", "Downloading")},
 				[]output.Object{syncTorrent("h1", nil)},
@@ -508,7 +507,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	{ // dry run does not write torrent name
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"qbit_name": "Release One"})},
 			[]output.Object{syncRow("p1", "Downloading")},
 			[]output.Object{syncTorrent("h1", nil)},
@@ -521,7 +520,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 	{ // reverse mismatch carried but not written
 		client := newSyncNotion()
 		mismatch := output.Obj("kind", "notion_complete_job_not_done", "job_id", "c1", "notion_page_id", "p1")
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", "Done")},
 			[]output.Object{syncTorrent("h1", nil)},
@@ -541,7 +540,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 		)
 		report.Errors = append(report.Errors, "Notion query failed: down")
 		report.Torrents = []output.Object{syncTorrent("h1", nil)}
-		result := syncpkg.SyncStatus(report, client, false)
+		result := statuspkg.SyncStatus(report, client, false)
 		found := false
 		for _, item := range result.Errors {
 			if item == "Notion query failed: down" {
@@ -560,7 +559,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 			[]output.Object{syncRow("p1", "Downloading")},
 			[]output.Object{syncTorrent("h1", nil)},
 		)
-		applied := syncpkg.SyncStatus(first, client, false)
+		applied := statuspkg.SyncStatus(first, client, false)
 		if len(applied.Applied) != 1 {
 			t.Fatalf("applied=%v", applied.Applied)
 		}
@@ -569,7 +568,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 			[]output.Object{syncRow("p1", "Downloaded")},
 			[]output.Object{syncTorrent("h1", nil)},
 		)
-		rerun := syncpkg.SyncStatus(second, client, false)
+		rerun := statuspkg.SyncStatus(second, client, false)
 		if len(rerun.Planned) != 0 || len(rerun.Applied) != 0 || len(client.updates) != 1 {
 			t.Fatalf("rerun planned=%v applied=%v updates=%d", rerun.Planned, rerun.Applied, len(client.updates))
 		}
@@ -577,7 +576,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	{ // dry run to_dict
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", nil)},
 			[]output.Object{syncRow("p1", "Downloading")},
 			[]output.Object{syncTorrent("h1", nil)},
@@ -595,7 +594,7 @@ func TestSyncStatusTransitions(t *testing.T) {
 
 	{ // done same hash stale evidence does not downgrade
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{syncJobObj("c1", map[string]any{"stage": "done", "verify_status": "passed", "qbit_hash": "h1"})},
 			[]output.Object{syncRow("p1", "Done")},
 			[]output.Object{syncTorrent("h1", map[string]any{"state": "missingFiles", "complete": false})},
@@ -689,7 +688,7 @@ func historyLastTask(t *testing.T, path string) (string, string) {
 }
 
 func TestSyncStatusReopen(t *testing.T) {
-	today := syncpkg.Today()
+	today := statuspkg.Today()
 	newHash := "newhashabcdef123456"
 	wantDetail := fmt.Sprintf("[%s] re-open: Done row received new hash newhashabcde (Release Two)", today)
 
@@ -697,7 +696,7 @@ func TestSyncStatusReopen(t *testing.T) {
 		tmp := t.TempDir()
 		client := newSyncNotion()
 		jobs, newPath := reopenJobs(t, tmp)
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			jobs,
 			[]output.Object{syncRow("p1", "Done")},
 			[]output.Object{syncTorrent(newHash, map[string]any{"name": "Release Two", "state": "downloading", "complete": false})},
@@ -728,7 +727,7 @@ func TestSyncStatusReopen(t *testing.T) {
 		tmp := t.TempDir()
 		client := newSyncNotion()
 		jobs, newPath := reopenJobs(t, tmp)
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			jobs,
 			[]output.Object{syncRow("p1", "Done")},
 			[]output.Object{syncTorrent(newHash, map[string]any{"name": "Release Two", "complete": true})},
@@ -748,7 +747,7 @@ func TestSyncStatusReopen(t *testing.T) {
 		tmp := t.TempDir()
 		client := newSyncNotion()
 		jobs, newPath := reopenJobs(t, tmp)
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			jobs,
 			[]output.Object{syncRow("p1", "Done")},
 			[]output.Object{syncTorrent(newHash, map[string]any{"complete": false})},
@@ -770,7 +769,7 @@ func TestSyncStatusReopen(t *testing.T) {
 		client := newSyncNotion()
 		jobs, newPath := reopenJobs(t, tmp)
 		writeBytes(t, newPath, []byte("{not json"))
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			jobs,
 			[]output.Object{syncRow("p1", "Done")},
 			[]output.Object{syncTorrent(newHash, map[string]any{"complete": false})},
@@ -800,7 +799,7 @@ func TestSyncStatusReopen(t *testing.T) {
 		})
 		h1, _ := n1Job.Get("qbit_hash")
 		h2, _ := n2Job.Get("qbit_hash")
-		result := syncpkg.SyncStatus(makeReport(
+		result := statuspkg.SyncStatus(makeReport(
 			[]output.Object{oldJob, n1Job, n2Job},
 			[]output.Object{syncRow("p1", "Done")},
 			[]output.Object{
@@ -831,7 +830,7 @@ func TestSyncStatusReopen(t *testing.T) {
 		h1, h2 := "hash-one00000000", "hash-two00000000"
 
 		client := newSyncNotion()
-		result := syncpkg.SyncStatus(makeReport(mk(), []output.Object{syncRow("p1", "Downloading")}, []output.Object{
+		result := statuspkg.SyncStatus(makeReport(mk(), []output.Object{syncRow("p1", "Downloading")}, []output.Object{
 			syncTorrent(h1, nil),
 			syncTorrent(h2, map[string]any{"state": "downloading", "complete": false}),
 		}), client, false)
@@ -840,7 +839,7 @@ func TestSyncStatusReopen(t *testing.T) {
 		}
 
 		client = newSyncNotion()
-		result = syncpkg.SyncStatus(makeReport(mk(), []output.Object{syncRow("p1", "Downloading")}, []output.Object{
+		result = statuspkg.SyncStatus(makeReport(mk(), []output.Object{syncRow("p1", "Downloading")}, []output.Object{
 			syncTorrent(h1, nil), syncTorrent(h2, nil),
 		}), client, false)
 		if exported := appliedTargets(result); len(exported) != 1 || exported[0] != "Downloaded" || len(client.updates) != 1 {
@@ -848,7 +847,7 @@ func TestSyncStatusReopen(t *testing.T) {
 		}
 
 		client = newSyncNotion()
-		result = syncpkg.SyncStatus(makeReport(mk(), []output.Object{syncRow("p1", "Downloading")}, []output.Object{
+		result = statuspkg.SyncStatus(makeReport(mk(), []output.Object{syncRow("p1", "Downloading")}, []output.Object{
 			syncTorrent(h1, nil),
 			syncTorrent(h2, map[string]any{"state": "missingFiles", "complete": false}),
 		}), client, false)
@@ -857,7 +856,7 @@ func TestSyncStatusReopen(t *testing.T) {
 		}
 
 		client = newSyncNotion()
-		result = syncpkg.SyncStatus(makeReport(mk(), []output.Object{syncRow("p1", "Todo")}, []output.Object{
+		result = statuspkg.SyncStatus(makeReport(mk(), []output.Object{syncRow("p1", "Todo")}, []output.Object{
 			syncTorrent(h1, nil),
 			syncTorrent(h2, map[string]any{"state": "downloading", "complete": false}),
 		}), client, false)

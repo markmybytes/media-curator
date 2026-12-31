@@ -17,7 +17,6 @@ import (
 	"github.com/markmybytes/media-curator/internal/qbittorrent"
 	statuspkg "github.com/markmybytes/media-curator/internal/status"
 	"github.com/markmybytes/media-curator/internal/subtitles"
-	syncpkg "github.com/markmybytes/media-curator/internal/sync"
 	"github.com/markmybytes/media-curator/internal/verify"
 )
 
@@ -581,7 +580,7 @@ func TestFramesAndProbeCommands(t *testing.T) {
 
 type inspectFactsAlias = media.Facts
 type mappingEpisodeMap = mapping.EpisodeMap
-type syncClientIface = syncpkg.NotionClient
+type syncClientIface = statuspkg.SyncNotionClient
 
 func itemMap(value any) map[string]any {
 	switch t := value.(type) {
@@ -1748,7 +1747,7 @@ func TestSplitDiffAndSyncCommands(t *testing.T) {
 			t.Fatal("collect requested")
 			return nil
 		})
-		swapValue(t, &syncStatusFunc, func(report *statuspkg.Report, client syncClientIface, dryRun bool) *syncpkg.Report {
+		swapValue(t, &syncStatusFunc, func(report *statuspkg.Report, client syncClientIface, dryRun bool) *statuspkg.SyncReport {
 			t.Fatal("sync requested")
 			return nil
 		})
@@ -1794,13 +1793,13 @@ func TestSplitDiffAndSyncCommands(t *testing.T) {
 			return fakeReport
 		})
 		var gotDryRun bool
-		swapValue(t, &syncStatusFunc, func(report *statuspkg.Report, client syncClientIface, dryRun bool) *syncpkg.Report {
+		swapValue(t, &syncStatusFunc, func(report *statuspkg.Report, client syncClientIface, dryRun bool) *statuspkg.SyncReport {
 			gotDryRun = dryRun
 			applied := []output.Object{}
 			if !dryRun {
 				applied = append(applied, plannedObj)
 			}
-			return &syncpkg.Report{
+			return &statuspkg.SyncReport{
 				Checked: []output.Object{}, Planned: []output.Object{plannedObj}, Applied: applied,
 				Skipped: []output.Object{}, Mismatches: []output.Object{mismatch}, Errors: []string{},
 			}
@@ -1833,7 +1832,7 @@ func TestSplitDiffAndSyncCommands(t *testing.T) {
 				Warnings: []string{}, UnmatchedNotion: []output.Object{}, UnmatchedTorrents: []output.Object{},
 			}
 		})
-		swapValue(t, &syncStatusFunc, func(report *statuspkg.Report, client syncClientIface, dryRun bool) *syncpkg.Report {
+		swapValue(t, &syncStatusFunc, func(report *statuspkg.Report, client syncClientIface, dryRun bool) *statuspkg.SyncReport {
 			t.Fatal("sync requested")
 			return nil
 		})
@@ -1852,8 +1851,8 @@ func TestSplitDiffAndSyncCommands(t *testing.T) {
 				UnmatchedNotion: []output.Object{}, UnmatchedTorrents: []output.Object{},
 			}
 		})
-		swapValue(t, &syncStatusFunc, func(report *statuspkg.Report, client syncClientIface, dryRun bool) *syncpkg.Report {
-			return &syncpkg.Report{
+		swapValue(t, &syncStatusFunc, func(report *statuspkg.Report, client syncClientIface, dryRun bool) *statuspkg.SyncReport {
+			return &statuspkg.SyncReport{
 				Checked: []output.Object{}, Planned: []output.Object{}, Applied: []output.Object{},
 				Skipped: []output.Object{}, Mismatches: []output.Object{}, Errors: []string{"Notion update failed for page p1"},
 			}

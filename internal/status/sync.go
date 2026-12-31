@@ -1,5 +1,5 @@
 // Package sync ports media_curator/sync.py: deterministic Notion status sync.
-package sync
+package status
 
 import (
 	"fmt"
@@ -10,20 +10,19 @@ import (
 	"github.com/markmybytes/media-curator/internal/job"
 	"github.com/markmybytes/media-curator/internal/notion"
 	"github.com/markmybytes/media-curator/internal/output"
-	"github.com/markmybytes/media-curator/internal/status"
 )
 
 // Today returns the local ISO date; tests may override.
 var Today = func() string { return time.Now().Format("2006-01-02") }
 
-// NotionClient is the minimal Notion surface used by sync.
-type NotionClient interface {
+// SyncNotionClient is the minimal Notion surface used by sync.
+type SyncNotionClient interface {
 	GetPage(pageID string) (map[string]any, error)
 	UpdatePageProperties(pageID string, properties map[string]any) (map[string]any, error)
 }
 
-// Report holds transitions evaluated, planned and applied by one sync pass.
-type Report struct {
+// SyncReport holds transitions evaluated, planned and applied by one sync pass.
+type SyncReport struct {
 	Checked    []output.Object
 	Planned    []output.Object
 	Applied    []output.Object
@@ -32,24 +31,8 @@ type Report struct {
 	Errors     []string
 }
 
-func objectList(items []output.Object) []any {
-	out := make([]any, 0, len(items))
-	for _, item := range items {
-		out = append(out, item)
-	}
-	return out
-}
-
-func stringList(items []string) []any {
-	out := make([]any, 0, len(items))
-	for _, item := range items {
-		out = append(out, item)
-	}
-	return out
-}
-
 // ToDict returns the ordered JSON view of the report.
-func (r *Report) ToDict() output.Object {
+func (r *SyncReport) ToDict() output.Object {
 	return output.Obj(
 		"checked", objectList(r.Checked),
 		"planned", objectList(r.Planned),
@@ -228,7 +211,7 @@ func propertyText(page map[string]any, propertyName string) string {
 	return sb.String()
 }
 
-func ensureTorrentName(client NotionClient, pageID string, names []string, errors *[]string) {
+func ensureTorrentName(client SyncNotionClient, pageID string, names []string, errors *[]string) {
 	if len(names) == 0 {
 		return
 	}
@@ -322,8 +305,8 @@ func sameValue(a, b any) bool {
 }
 
 // SyncStatus plans, and by default applies, safe Notion status transitions.
-func SyncStatus(report *status.Report, client NotionClient, dryRun bool) *Report {
-	result := &Report{
+func SyncStatus(report *Report, client SyncNotionClient, dryRun bool) *SyncReport {
+	result := &SyncReport{
 		Checked:    make([]output.Object, 0),
 		Planned:    make([]output.Object, 0),
 		Applied:    make([]output.Object, 0),

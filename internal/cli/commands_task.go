@@ -20,13 +20,12 @@ import (
 	"github.com/markmybytes/media-curator/internal/staging"
 	statuspkg "github.com/markmybytes/media-curator/internal/status"
 	"github.com/markmybytes/media-curator/internal/subtitles"
-	syncpkg "github.com/markmybytes/media-curator/internal/sync"
 	"github.com/markmybytes/media-curator/internal/verify"
 )
 
 var (
 	collectStatusFunc           = statuspkg.CollectStatus
-	syncStatusFunc              = syncpkg.SyncStatus
+	syncStatusFunc              = statuspkg.SyncStatus
 	guardHostFunc               = job.GuardHost
 	loadMappingFunc             = mapping.Load
 	loadSplitPlanFunc           = split.LoadSplitPlan
