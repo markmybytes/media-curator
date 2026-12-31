@@ -1,6 +1,6 @@
-// Package httpx ports media_curator/services/http.py: the shared retry helper
+// Package httpclient ports media_curator/services/http.py: the shared retry helper
 // for the Notion and qBittorrent clients.
-package httpx
+package httpclient
 
 import (
 	"context"

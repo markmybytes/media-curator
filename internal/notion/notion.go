@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/markmybytes/media-curator/internal/httpx"
+	"github.com/markmybytes/media-curator/internal/httpclient"
 	"github.com/markmybytes/media-curator/internal/output"
 )
 
@@ -44,7 +44,7 @@ type NotionConfig struct {
 type NotionClient struct {
 	Config  NotionConfig
 	baseURL string
-	doer    httpx.Doer
+	doer    httpclient.Doer
 	sleep   func(time.Duration)
 	now     func() time.Time
 }
@@ -96,13 +96,13 @@ func (c *NotionClient) request(path, method string, payload any, retry bool) (ma
 }
 
 func (c *NotionClient) send(req *http.Request, retry bool) (map[string]any, error) {
-	responseBody, err := httpx.RequestWithRetry(context.Background(), c.doer, req, c.Config.Timeout, httpx.Options{
+	responseBody, err := httpclient.RequestWithRetry(context.Background(), c.doer, req, c.Config.Timeout, httpclient.Options{
 		Retry: true,
 		Sleep: c.sleep,
 		Now:   c.now,
 	})
 	if err != nil {
-		var statusErr *httpx.HTTPStatusError
+		var statusErr *httpclient.HTTPStatusError
 		if errors.As(err, &statusErr) {
 			suffix := ""
 			if statusErr.RetryAfter != nil {

@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/markmybytes/media-curator/internal/httpx"
+	"github.com/markmybytes/media-curator/internal/httpclient"
 	"github.com/markmybytes/media-curator/internal/output"
 )
 
@@ -258,7 +258,7 @@ type QBitClient struct {
 	Config   QBitConfig
 	baseURL  string
 	jar      *cookiejar.Jar
-	doer     httpx.Doer
+	doer     httpclient.Doer
 	loggedIn bool
 	sleep    func(time.Duration)
 	now      func() time.Time
@@ -309,7 +309,7 @@ func (c *QBitClient) loginChecked() error {
 		if errors.As(err, &qbitErr) {
 			return err
 		}
-		var statusErr *httpx.HTTPStatusError
+		var statusErr *httpclient.HTTPStatusError
 		if errors.As(err, &statusErr) {
 			code := statusErr.Code
 			detail := statusErr.Detail
@@ -352,7 +352,7 @@ func (c *QBitClient) request(path string, data []byte, headers map[string]string
 	if len(headers) == 0 {
 		headers = c.headers("")
 	}
-	retry := httpx.IsRetryableMethod(effectiveMethod)
+	retry := httpclient.IsRetryableMethod(effectiveMethod)
 	reloginAllowed := c.Config.AppAuth == "cookie" && path != loginPath && retry
 	reloginUsed := false
 	for {
@@ -367,7 +367,7 @@ func (c *QBitClient) request(path string, data []byte, headers map[string]string
 		for key, value := range headers {
 			req.Header.Set(key, value)
 		}
-		response, err := httpx.RequestWithRetry(context.Background(), c.doer, req, c.Config.Timeout, httpx.Options{
+		response, err := httpclient.RequestWithRetry(context.Background(), c.doer, req, c.Config.Timeout, httpclient.Options{
 			Retry: retry,
 			Sleep: c.sleep,
 			Now:   c.now,
@@ -375,7 +375,7 @@ func (c *QBitClient) request(path string, data []byte, headers map[string]string
 		if err == nil {
 			return response, nil
 		}
-		var statusErr *httpx.HTTPStatusError
+		var statusErr *httpclient.HTTPStatusError
 		if errors.As(err, &statusErr) {
 			if (statusErr.Code == 401 || statusErr.Code == 403) && reloginAllowed && !reloginUsed {
 				reloginUsed = true
