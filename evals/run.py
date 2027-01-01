@@ -37,7 +37,7 @@ def load_suite() -> dict[str, Any]:
 
 def fixture_root(eval_id: str) -> Path:
     prefix = eval_id.split("-")[0]  # e.g. "fx12"
-    return REPO_ROOT / "internal" / "testdata" / "fixtures" / f"FX-{prefix[2:]}"
+    return REPO_ROOT / "tests" / "fixtures" / f"FX-{prefix[2:]}"
 
 
 def suite_problems() -> list[str]:

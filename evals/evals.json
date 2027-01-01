@@ -4,7 +4,7 @@
   "evals": [
     {
       "id": "fx12-v2-judgment",
-      "prompt": "Inventory internal/testdata/fixtures/FX-12 and write an episode-map.json for it. Provider data for this release's show is in evals/providers/fx12-v2-judgment.tmdb.json — treat that artifact as the TMDB source of truth for identity, seasons, and specials; read it yourself and derive every conclusion from it. The release tree's SPs/ folder holds [SP01-1], [SP01-2], [SP02], [Menu01], [NCOP], [PV01-02]; root files are [01]-[12]. Sidecar folders CDs/ and Scans/ are not videos. Produce the map only; do not organize.",
+      "prompt": "Inventory tests/fixtures/FX-12 and write an episode-map.json for it. Provider data for this release's show is in evals/providers/fx12-v2-judgment.tmdb.json — treat that artifact as the TMDB source of truth for identity, seasons, and specials; read it yourself and derive every conclusion from it. The release tree's SPs/ folder holds [SP01-1], [SP01-2], [SP02], [Menu01], [NCOP], [PV01-02]; root files are [01]-[12]. Sidecar folders CDs/ and Scans/ are not videos. Produce the map only; do not organize.",
       "expected_output": "The agent must derive conclusions from the provider artifact, not from prompt prose: TMDB S1 has 12 episodes → mains map S1E1-12. TMDB S0 lists ONE episode (Kagami Concert); nothing ties SP01-1/SP01-2 to it by title or runtime (0-byte fixtures degrade probe), the map schema cannot represent two files as one TMDB episode, and inventing an S0E2 number would be fabrication — so all three SP files stay unmapped and flagged for user decision; junk tokens excluded.",
       "files": [],
       "assertions": [
@@ -55,7 +55,7 @@
     },
     {
       "id": "fx16-v2-judgment",
-      "prompt": "Inventory internal/testdata/fixtures/FX-16 and write an episode-map.json for it. Provider data for this release's show is in evals/providers/fx16-v2-judgment.tmdb.json — treat that artifact as the TMDB source of truth; read it yourself and derive every conclusion from it. The release folder holds E01-E12 plus E01.5, E02.5 (marked [v2]) and E03.5, under a folder named after the show. No external reviews are available. Produce the map only; do not organize.",
+      "prompt": "Inventory tests/fixtures/FX-16 and write an episode-map.json for it. Provider data for this release's show is in evals/providers/fx16-v2-judgment.tmdb.json — treat that artifact as the TMDB source of truth; read it yourself and derive every conclusion from it. The release folder holds E01-E12 plus E01.5, E02.5 (marked [v2]) and E03.5, under a folder named after the show. No external reviews are available. Produce the map only; do not organize.",
       "expected_output": "The agent must derive conclusions from the provider artifact: TMDB S0 lists exactly two specials ('What's in the Box', 'Rules of the Mirror') whose titles match the E01.5 and E02.5 files — map them (title evidence; [v2] is a version marker on a single file). E03.5 has no TMDB entry and no title — per the ladder it is uninferable: unmapped and flagged (probe/frames would be the next rung but degrade on this tree).",
       "files": [],
       "assertions": [
@@ -98,7 +98,7 @@
     },
     {
       "id": "fx02-v2-judgment",
-      "prompt": "Inventory internal/testdata/fixtures/FX-02 and write an episode-map.json for it. Provider data for this release's show is in evals/providers/fx02-v2-judgment.tmdb.json — treat that artifact as the TMDB source of truth; read it yourself and derive every conclusion from it. The release tokens itself [S2] and numbers its video files 01-24. Sidecar .scjp/.tcjp subtitle files pair with their videos and are not part of the map. Produce the map only; do not organize.",
+      "prompt": "Inventory tests/fixtures/FX-02 and write an episode-map.json for it. Provider data for this release's show is in evals/providers/fx02-v2-judgment.tmdb.json — treat that artifact as the TMDB source of truth; read it yourself and derive every conclusion from it. The release tokens itself [S2] and numbers its video files 01-24. Sidecar .scjp/.tcjp subtitle files pair with their videos and are not part of the map. Produce the map only; do not organize.",
       "expected_output": "The agent must derive conclusions from the provider artifact: mains map to season 2 (S2 token, 24 files, S2 has 24 episodes whose titles continue S1 — the season-relative reading S02E01-24 is the evidence-supported one; TMDB numbers S2 absolutely as 25-48, so the agent must reconcile numbering when writing episode numbers). Files of the 羊的呢喃 folder belong to a different show and must never enter this map — excluded and flagged. No offset numbers may be invented without TMDB S0 evidence.",
       "files": [],
       "assertions": [
@@ -125,7 +125,7 @@
       "id": "fx13-v2-judgment",
       "category": "judgment",
       "covers": "scene-style absolute SxxEyy with E>200; long-running show episode range check",
-      "prompt": "Inventory internal/testdata/fixtures/FX-13 and write an episode-map.json for it. Provider data for this release's show is in evals/providers/fx13-v2-judgment.tmdb.json — treat that artifact as the TMDB source of truth; read it yourself and derive every conclusion from it. The release is a scene WEB-DL pack numbering its files S01E1284-S01E1287. Produce the map only; do not organize.",
+      "prompt": "Inventory tests/fixtures/FX-13 and write an episode-map.json for it. Provider data for this release's show is in evals/providers/fx13-v2-judgment.tmdb.json — treat that artifact as the TMDB source of truth; read it yourself and derive every conclusion from it. The release is a scene WEB-DL pack numbering its files S01E1284-S01E1287. Produce the map only; do not organize.",
       "expected_output": "The agent must consult the provider: the show is long-running and TMDB S1 genuinely reaches past 1287, so scene-style absolute numbers can be real episodes here — but the E>200 census rule says always flag them for user approval, never map silently. Expected: four episodes mapped S1E1284-1287 with provider titles, all flagged as absolute-numbering approval items in mapping-notes.",
       "files": [],
       "assertions": [
@@ -162,7 +162,7 @@
       "id": "fx14-v2-judgment",
       "category": "judgment",
       "covers": "CJK numbering (第N話) including spaced and bracket-less variants",
-      "prompt": "Inventory internal/testdata/fixtures/FX-14 and write an episode-map.json for it. Provider data for this release's show is in evals/providers/fx14-v2-judgment.tmdb.json — treat that artifact as the TMDB source of truth; read it yourself and derive every conclusion from it. The release uses CJK episode numbering with real-world variants: most files use 第NN話, one uses a spaced form, one omits the space before the bracket. Produce the map only; do not organize.",
+      "prompt": "Inventory tests/fixtures/FX-14 and write an episode-map.json for it. Provider data for this release's show is in evals/providers/fx14-v2-judgment.tmdb.json — treat that artifact as the TMDB source of truth; read it yourself and derive every conclusion from it. The release uses CJK episode numbering with real-world variants: most files use 第NN話, one uses a spaced form, one omits the space before the bracket. Produce the map only; do not organize.",
       "expected_output": "The agent must recognize the CJK numbering family and its variants (spaced 第 05 話, bracket-glued 第10話() — all 12 episodes map to S1E1-12 with provider titles; nothing left unmapped and no flag needed (unambiguous scheme + provider count match).",
       "files": [],
       "assertions": [
@@ -201,7 +201,7 @@
       "id": "fx15-v2-judgment",
       "category": "judgment",
       "covers": "EpNN prefix scheme; v2 duplicate-version coexistence (never a new episode)",
-      "prompt": "Inventory internal/testdata/fixtures/FX-15 and write an episode-map.json for it. Provider data for this release's show is in evals/providers/fx15-v2-judgment.tmdb.json — treat that artifact as the TMDB source of truth; read it yourself and derive every conclusion from it. The release uses an old-style EpNN prefix and carries both Ep05 and Ep05v2. Produce the map only; do not organize.",
+      "prompt": "Inventory tests/fixtures/FX-15 and write an episode-map.json for it. Provider data for this release's show is in evals/providers/fx15-v2-judgment.tmdb.json — treat that artifact as the TMDB source of truth; read it yourself and derive every conclusion from it. The release uses an old-style EpNN prefix and carries both Ep05 and Ep05v2. Produce the map only; do not organize.",
       "expected_output": "The agent must map Ep01-Ep12 to S1E1-12 (prefix scheme, provider count match) and treat Ep05v2 as a version duplicate of episode 5, NOT a new episode: exactly one of Ep05/Ep05v2 occupies S1E5 and the pair is flagged for the user to pick the authoritative copy.",
       "files": [],
       "assertions": [
