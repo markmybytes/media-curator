@@ -64,7 +64,7 @@ Required keys:
 
 Optional keys: `version` (schema era of the last CLI write, stamped on every save), `qbit_name`, `source_path`, `tmdb_id`, `media_type` (Jellyfin collection types: movies, tvshows), `folder_name`, `episode_map_path`, `organize_output_root`, `movie_output_root`, `candidate_root`, `destination_root`, `target_root`, `verify_status`, `nfo_status`, `subtitle_status` (auxiliary only, written by `task subtitles`), `blockers`. `notes` holds dated agent notes, appended by `task note`. `history` is the CLI task ledger: entries `{task, detail, outcome, ts}`, cap 50. `last_host` is the host that executed the last mutation. `last_op_ts` is the UTC ISO timestamp of the last mutation. A file from before versioning heals on its next task write.
 
-The CLI rejects unknown keys. The CLI reads deprecated aliases for older job files only. Current CLI versions never write them. The job id is `qbit_hash[:12]`, plus `-<slug>` when `--job-suffix` exists (lowercase ascii, hyphen-separated, total ≤16 chars). Multi-item releases (M16/M17) bind one job per item with a distinct suffix. The CLI refuses rebinding to a different `notion_page_id` or `qbit_hash`. Fixing a bad bind means deleting or renaming the job file, a visible action.
+The CLI rejects unknown keys. The CLI refuses a job file whose `version` is newer than the CLI with a named error. Any older version migrates at the load choke point. The job id is `qbit_hash[:12]`, plus `-<slug>` when `--job-suffix` exists (lowercase ascii, hyphen-separated, total ≤16 chars). Multi-item releases (M16/M17) bind one job per item with a distinct suffix. The CLI refuses rebinding to a different `notion_page_id` or `qbit_hash`. Fixing a bad bind means deleting or renaming the job file, a visible action.
 
 Stages:
 

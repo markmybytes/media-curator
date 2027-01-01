@@ -94,6 +94,12 @@ class TestSaveAndLoad:
         with pytest.raises(ValueError, match=f"unknown keys: {key}"):
             job.load(path)
 
+    def test_load_accepts_older_schema_version(self, tmp_path: Path) -> None:
+        path = tmp_path / "job.json"
+        path.write_text(json.dumps(_state(version=1)), encoding="utf-8")
+
+        assert job.load(path)["version"] == 1
+
     def test_load_accepts_notes(self, tmp_path: Path) -> None:
         path = tmp_path / "job.json"
         path.write_text(json.dumps(_state(notes=["[2026-01-01] hello"])), encoding="utf-8")
@@ -114,20 +120,26 @@ class TestSaveAndLoad:
         with pytest.raises(ValueError, match="Unknown job stage"):
             job.load(path)
 
-    def test_load_migrates_legacy_keys(self, tmp_path: Path) -> None:
+    def test_load_rejects_newer_schema_version(self, tmp_path: Path) -> None:
         path = tmp_path / "job.json"
-        legacy = _state()
-        del legacy["runtime_root"]
-        legacy["media_root"] = "/media/legacy"
-        legacy["source"] = "/downloads/release"
-        path.write_text(json.dumps(legacy), encoding="utf-8")
+        path.write_text(json.dumps(_state(version=99)), encoding="utf-8")
 
-        loaded = job.load(path)
+        with pytest.raises(ValueError) as exc_info:
+            job.load(path)
+        message = str(exc_info.value)
+        assert "99" in message
+        assert str(job.JOB_SCHEMA_VERSION) in message
+        assert str(path) in message
 
-        assert loaded["runtime_root"] == "/media/legacy"
-        assert loaded["source_path"] == "/downloads/release"
-        assert "media_root" not in loaded
-        assert "source" not in loaded
+        with pytest.raises(ValueError, match="99"):
+            job.merge(
+                path,
+                notion_page_id="page-1",
+                qbit_hash="abc123",
+                runtime_root=str(tmp_path / "job"),
+                staging_root=str(tmp_path / "staging"),
+                library_root=str(tmp_path / "library"),
+            )
 
     def test_save_is_json_serializable(self, tmp_path: Path) -> None:
         path = tmp_path / "job.json"

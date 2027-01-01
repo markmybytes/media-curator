@@ -66,7 +66,6 @@ STAGE_RANKS: dict[str, int] = {
 }
 
 _TIMESTAMP_KEYS = ("created_at", "updated_at")
-_ALIASES = (("media_root", "runtime_root"), ("source", "source_path"))
 
 
 def _now() -> datetime:
@@ -96,15 +95,11 @@ def staging_dir(runtime_root: str | Path, job_id: str) -> Path:
     return Path(runtime_root) / ".media-curator" / "staging" / job_id
 
 
-def _migrate(data: dict[str, Any]) -> dict[str, Any]:
-    for old, new in _ALIASES:
-        if old in data:
-            data.setdefault(new, data.pop(old))
-    return data
-
-
 def _normalize(data: dict[str, Any]) -> dict[str, Any]:
-    _migrate(data)
+    # All future job-file migrations (key aliases, value renames, structural changes)
+    # belong here at the load/save choke point, chained stepwise (v1->v2->v3) so every
+    # older version reaches current. Never single-step assumptions, never agent-side or
+    # doc-side fixes.
     missing = [key for key in REQUIRED_KEYS if not data.get(key)]
     if missing:
         raise ValueError(f"Job missing required keys: {', '.join(missing)}")
@@ -137,6 +132,12 @@ def _read(path: Path) -> dict[str, Any]:
         raise ValueError(f"Invalid job JSON in {path}: {exc}") from exc
     if not isinstance(data, dict):
         raise ValueError(f"Job file must contain a JSON object: {path}")
+    version = data.get("version")
+    if isinstance(version, int) and version > JOB_SCHEMA_VERSION:
+        raise ValueError(
+            f"Job file schema version {version} is newer than this CLI supports "
+            f"({JOB_SCHEMA_VERSION}): {path} — update the skill"
+        )
     return data
 
 
@@ -278,7 +279,7 @@ def merge(
 ) -> dict[str, Any]:
     """Merge binding fields into the job at ``path`` without writing it."""
     target = Path(path)
-    data = _migrate(_read(target)) if target.exists() else {}
+    data = _read(target) if target.exists() else {}
     for key, value in (("notion_page_id", notion_page_id), ("qbit_hash", qbit_hash)):
         existing = data.get(key)
         if existing and existing != value:
