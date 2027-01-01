@@ -61,6 +61,9 @@ mc task bind --runtime-root <runtime-root> --qbit-hash <hash> ...
 If `mc` is not on PATH, follow references/init.md (§Get the executable).
 Examples in this skill show only `<command>`.
 `--help` on any command is the authoritative usage. All output is JSON.
+If `mc` rejects a command or flag this skill names (exit 2), the installed
+binary is older than this skill. Upgrade it per references/init.md
+(§Version sync) and retry once.
 Exit codes: 0 success, 1 failure or needs-decision, 2 usage. Every
 filesystem-mutating command supports `--dry-run`. The dry-run JSON is the
 plan. Dry-runs are the agent's validation artifacts — the user sees only

@@ -2,7 +2,7 @@
 
 # media-curator
 
-Agent-led media organization skill. The agent reads [`SKILL.md`](SKILL.md) and drives the workflow; the Go CLI `mc` does the deterministic work between the Notion tracker, qBittorrent, and the Jellyfin library.
+Agent-led media organization skill. The agent reads [`SKILL.md`](SKILL.md) and drives the workflow. The Go CLI `mc` does the deterministic work between the Notion tracker, qBittorrent, and the Jellyfin library.
 
 ## Install
 
@@ -28,7 +28,7 @@ Windows:
 curl.exe -fsSL -o install.bat https://raw.githubusercontent.com/markmybytes/media-curator/main/install.bat && install.bat
 ```
 
-`install.bat` verifies the SHA-256 against the release asset digest and installs to `%USERPROFILE%\.local\bin`. If that directory is not on your user Path, it prints manual instructions.
+`install.bat` verifies the SHA-256 against the release asset digest and installs to `%USERPROFILE%\.local\bin`. If that directory is not on your user Path, it prints manual instructions. To pin a release tag: `install.bat v1.2.3`.
 
 Manual fallback: download `mc_windows_amd64.exe` from [Releases](https://github.com/markmybytes/media-curator/releases) and verify its SHA-256 against the digest shown on the release page:
 
@@ -44,7 +44,7 @@ go install github.com/markmybytes/media-curator/cmd/mc@latest
 
 ## Usage
 
-Start with [`SKILL.md`](SKILL.md); it is the entry point the agent follows. For CLI commands, run:
+Start with [`SKILL.md`](SKILL.md). It is the entry point the agent follows. For CLI commands, run:
 
 ```bash
 mc --help
@@ -57,7 +57,7 @@ go test ./...
 go vet ./...
 ```
 
-Release binaries are stamped with `-X main.version=<tag>` from `var version = "dev"` in `cmd/mc/main.go`; `mc --version` reports it.
+The release workflow stamps each binary with `-X main.version=<tag>` (source: `var version = "dev"` in `cmd/mc/main.go`). `mc --version` reports it.
 
 ## Releasing
 

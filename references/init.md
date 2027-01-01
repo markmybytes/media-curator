@@ -5,10 +5,29 @@
 Get `mc` with one of three paths:
 
 - Linux or macOS: `curl -fsSL https://raw.githubusercontent.com/markmybytes/media-curator/main/install.sh | bash`. Installs to `/usr/local/bin` or `~/.local/bin`.
-- Windows: run `install.bat` (recommended; verifies the release asset digest and installs to `%USERPROFILE%\.local\bin`). Manual fallback: download `mc_<os>_<arch>[.exe]` from GitHub Releases, verify its SHA-256 against the digest shown on the release page (`certutil -hashfile mc_windows_amd64.exe SHA256`), then put the file on PATH.
+- Windows: run `install.bat` (recommended). It verifies the release asset digest and installs to `%USERPROFILE%\.local\bin`. Manual fallback: download `mc_<os>_<arch>[.exe]` from GitHub Releases, verify its SHA-256 against the digest shown on the release page (`certutil -hashfile mc_windows_amd64.exe SHA256`), then put the file on PATH.
 - Any OS with Go: `go install github.com/markmybytes/media-curator/cmd/mc@latest`.
 
-Verify with `mc --version`. To upgrade, repeat the same path: `install.sh` / `install.bat` download the latest release, and `go install ...@latest` updates the binary.
+Verify with `mc --version`. Upgrades, drift detection, and pinning: §Version sync below.
+
+## Version sync
+
+The skill text and the `mc` binary release together from one repository tag.
+`npx skills add` updates the skill text only. The installed binary never
+auto-updates.
+
+At init, run `mc --version`. It prints the release tag (for example `v1.0.0`)
+or `dev` for a local build. `dev` is acceptable on a development host only.
+
+- For drift detection, compare the printed tag with `tag_name` from
+  `https://api.github.com/repos/markmybytes/media-curator/releases/latest`.
+- If the binary is older than the skill, re-run the install path above. All
+  three paths are idempotent upgrades.
+- If `mc` rejects a command or flag that this skill names (exit 2), treat the
+  binary as stale. Upgrade, then retry the command once.
+- To pin or roll back, pass the tag to the installer: `install.sh v1.2.3`
+  (`bash -s -- v1.2.3` through curl), `install.bat v1.2.3`, or
+  `go install github.com/markmybytes/media-curator/cmd/mc@v1.2.3`.
 
 `preflight` reports the runtime data root state. Run `init` when it asks, and again
 whenever the environment is suspect. `init` is idempotent. This page says

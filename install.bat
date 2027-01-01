@@ -1,4 +1,7 @@
 @echo off
+rem Install the media-curator CLI (mc) for Windows.
+rem Usage: install.bat          (latest release)
+rem        install.bat v1.2.3   (pin a release tag)
 setlocal enabledelayedexpansion
 
 set "REPO=markmybytes/media-curator"
