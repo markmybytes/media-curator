@@ -23,5 +23,10 @@
       "complete": false
     }
   ],
+  "counts": {
+    "torrents": 2,
+    "complete": 1
+  },
+  "limited": false,
   "errors": []
 }

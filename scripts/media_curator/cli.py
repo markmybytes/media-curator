@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import sys
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
@@ -118,10 +119,11 @@ _ARG_SPEC = re.compile(
 
 
 def _argument(token: str) -> tuple[tuple[str, ...], dict[str, Any]]:
-    spec = _ARG_SPEC.fullmatch(_ALIASES.get(token, token))
+    raw, _separator, help_text = token.partition("~")
+    spec = _ARG_SPEC.fullmatch(_ALIASES.get(raw, raw))
     assert spec is not None, token
     name, kind = spec["name"], spec["kind"]
-    kwargs: dict[str, Any] = {"help": ""}
+    kwargs: dict[str, Any] = {"help": help_text}
     match kind:
         case "flag":
             kwargs["action"] = "store_true"
@@ -279,10 +281,17 @@ def _subtitles_payload(result: MappedSubtitleResult) -> dict[str, Any]:
 
 def _run_qbit_list(args: argparse.Namespace) -> int:
     torrents = qbit_client().torrents(args.hash or None)
+    counts = {
+        "torrents": len(torrents),
+        "complete": sum(1 for torrent in torrents if torrent.is_complete),
+    }
     if args.complete:
         torrents = [torrent for torrent in torrents if torrent.is_complete]
+    limited = args.limit is not None and len(torrents) > args.limit
+    if limited:
+        torrents = torrents[: args.limit]
     rows = [{**torrent.snapshot(), "save_path": torrent.save_path} for torrent in torrents]
-    output.emit({"torrents": rows})
+    output.emit({"torrents": rows, "counts": counts, "limited": limited})
     return 0
 
 
@@ -394,6 +403,34 @@ def _run_probe(args: argparse.Namespace) -> int:
     return 0
 
 
+_STATUS_LIST_KEYS = (
+    "notion_rows",
+    "torrents",
+    "jobs",
+    "unmatched_notion",
+    "unmatched_torrents",
+)
+
+
+def _job_summary(job: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": job.get("job_id"),
+        "stage": job.get("stage"),
+        "verify_status": job.get("verify_status"),
+        "torrent": job.get("qbit_hash"),
+        "title": job.get("qbit_name"),
+        "notion_page": job.get("notion_page_id"),
+    }
+
+
+def _cap_status_list(payload: dict[str, Any], key: str, limit: int | None) -> bool:
+    values = payload.get(key)
+    if limit is None or not isinstance(values, list) or len(values) <= limit:
+        return False
+    payload[key] = values[:limit]
+    return True
+
+
 def _run_status(args: argparse.Namespace) -> int:
     notion = data_source_id = None
     qbit = None
@@ -430,6 +467,15 @@ def _run_status(args: argparse.Namespace) -> int:
         status_args["data_source_id"] = data_source_id
     payload = collect_status(**status_args).to_dict()
     payload["errors"] = [*(payload.get("errors") or []), *source_errors]
+    counts = {key: len(payload.get(key) or []) for key in _STATUS_LIST_KEYS}
+    if not args.full:
+        payload["jobs"] = [_job_summary(job) for job in payload.get("jobs") or []]
+    limited = False
+    for key in _STATUS_LIST_KEYS:
+        if _cap_status_list(payload, key, args.limit):
+            limited = True
+    payload["counts"] = counts
+    payload["limited"] = limited
     output.emit(payload)
     return 1 if payload["errors"] else 0
 
@@ -926,8 +972,9 @@ def _run_verify_movie(args: argparse.Namespace) -> int:
 
 _COMMAND_SPEC = """
 preflight|Check host runtime setup (read-only)|_run_preflight|root live
-status|Show job and source status|_run_status|job root --stage --notion-status --qbit-state
-+--source:enum(all,notion,qbittorrent,job)=all
+status|Show job and source status|_run_status|job root "--stage~filter jobs by stage"
++--notion-status --qbit-state --source:enum(all,notion,qbittorrent,job)=all --limit:posint
++"--full:flag~include full job records"
 init|Set up and verify the workspace environment|_run_init|root live
 +--qbit-mount:npath --qbit-root:qpath
 
@@ -935,7 +982,8 @@ inventory|List files and detected roles|_run_inventory|path:path
 diff|Diff two directory trees as JSON|_run_diff|a_root:path b_root:path
 probe|Probe a media file|_run_probe|file:path
 qbittorrent|qBittorrent source commands
-  list|List torrents as JSON|_run_qbit_list|--hash:append --complete:flag
+  list|List torrents as JSON|_run_qbit_list|"--hash:append~filter by torrent info-hash, repeatable"
++--complete:flag --limit:posint
   export|Export a .torrent file|_run_qbit_export|hash destination:path --archive-dir:path dry
   files|List a torrent's files as JSON|_run_qbit_files|hash
 notion|Notion source commands
@@ -999,7 +1047,7 @@ def _command_entries() -> tuple[Entry, ...]:
         parts = text.split("|")
         match parts:
             case [name, help_text, handler, arg_spec] if handler:
-                args = tuple(map(_argument, arg_spec.split()))
+                args = tuple(map(_argument, shlex.split(arg_spec)))
                 stack[-1][1].append((name, help_text, globals()[handler], args))
             case [name, help_text, *_]:
                 children: list[Entry] = []

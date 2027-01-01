@@ -11,7 +11,7 @@ import pytest
 import media_curator.cli as cli
 import media_curator.config as config
 from media_curator.cli import main
-from media_curator.services import NotionError
+from media_curator.services import NotionError, TorrentStatus
 
 _MC_ENV = (
     "MC_QBIT_URL",
@@ -307,6 +307,107 @@ def test_qbittorrent_files_and_export(
 def test_qbittorrent_files_requires_url(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["qbittorrent", "files", "abc123"]) == 1
     assert "MC_QBIT_URL" in json.loads(capsys.readouterr().out)["errors"][0]
+
+
+def test_qbittorrent_list_counts_limit_and_complete(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    torrents = [
+        TorrentStatus(
+            hash="abc",
+            name="Done",
+            state="uploading",
+            progress=1.0,
+            completion_on=1,
+            content_path="/downloads/Done",
+            size=10,
+        ),
+        TorrentStatus(
+            hash="def",
+            name="Busy",
+            state="downloading",
+            progress=0.5,
+            completion_on=0,
+            content_path="/downloads/Busy",
+            size=20,
+        ),
+    ]
+
+    class FakeQBit:
+        def torrents(self, hashes: list[str] | None = None) -> list[TorrentStatus]:
+            del hashes
+            return list(torrents)
+
+    monkeypatch.setattr(cli, "qbit_client", lambda: FakeQBit())
+    assert main(["qbittorrent", "list", "--limit", "1"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["counts"] == {"torrents": 2, "complete": 1}
+    assert payload["limited"] is True
+    assert [row["hash"] for row in payload["torrents"]] == ["abc"]
+
+    assert main(["qbittorrent", "list", "--complete", "--limit", "1"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["counts"] == {"torrents": 2, "complete": 1}
+    assert payload["limited"] is False
+    assert [row["hash"] for row in payload["torrents"]] == ["abc"]
+
+    assert main(["qbittorrent", "list"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["limited"] is False
+    assert len(payload["torrents"]) == 2
+
+
+def test_status_limit_counts_and_job_summaries(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "root"
+    jobs = root / ".media-curator" / "jobs"
+    base = {
+        "stage": "organize",
+        "runtime_root": str(root),
+        "staging_root": str(root / "staging"),
+        "library_root": str(root / "library"),
+        "notion_page_id": "page-1",
+        "qbit_hash": "abc123",
+        "qbit_name": "Release",
+        "verify_status": "passed",
+        "history": [{"task": "organize", "detail": "ok", "outcome": "ok", "ts": "ts"}],
+    }
+    _raw_job(jobs / "one.json", job_id="one", **base)
+    _raw_job(jobs / "two.json", job_id="two", **base)
+
+    base_args = ["status", "--source", "job", "--runtime-root", str(root)]
+    assert main([*base_args, "--limit", "1"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["counts"] == {
+        "notion_rows": 0,
+        "torrents": 0,
+        "jobs": 2,
+        "unmatched_notion": 0,
+        "unmatched_torrents": 0,
+    }
+    assert payload["limited"] is True
+    assert len(payload["jobs"]) == 1
+    assert payload["jobs"][0] == {
+        "id": "one",
+        "stage": "organize",
+        "verify_status": "passed",
+        "torrent": "abc123",
+        "title": "Release",
+        "notion_page": "page-1",
+    }
+
+    assert main(base_args) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["limited"] is False
+    assert len(payload["jobs"]) == 2
+    assert "history" not in payload["jobs"][0]
+
+    assert main([*base_args, "--full"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["limited"] is False
+    assert payload["jobs"][0]["history"][0]["task"] == "organize"
+    assert payload["jobs"][0]["notion_page_id"] == "page-1"
 
 
 # --- inventory / diff -------------------------------------------------------

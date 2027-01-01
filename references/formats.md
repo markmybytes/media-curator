@@ -129,6 +129,19 @@ but neither implies the other. Only `source_path` reaches file operations.
 `limited: true` is a hard stop for every consumer — never treat the row list as
 complete.
 
+### List limits
+
+`status`, `qbittorrent list`, and `notion list` accept `--limit N`. `limited: true`
+means the returned list was capped and the enumeration is incomplete. `counts`
+carries the uncapped totals where emitted: `status` emits
+`{notion_rows, torrents, jobs, unmatched_notion, unmatched_torrents}` and
+`qbittorrent list` emits `{torrents, complete}`. Before decisions, re-run without
+`--limit` or narrow with filters (`--source`, `--stage`, `--notion-status`,
+`--qbit-state`, `--complete`, `--hash`) until `limited` is false. Dry-run plans
+and `inventory` stay complete by default. `status` job rows are summaries
+(`{id, stage, verify_status, torrent, title, notion_page}`); `--full` includes
+the complete job records and history.
+
 ### Notion row fields
 
 Row fields: `Name` (title), `Status` (select), `Season` (number), `Release Year`
