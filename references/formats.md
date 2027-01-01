@@ -39,7 +39,7 @@ Three keys only, no comments. Secrets live in the real environment or the share 
 
 `notion list` returns `{rows, limited}` and fetches all pages by default. `limited: true` appears only when an explicit `--limit` stops pagination. It is a hard stop for every consumer — never treat a limited list as complete.
 `qbittorrent list` also takes `--limit`, emits uncapped `counts`, and sets `limited: true` when capped. `notion list` and `qbittorrent list` are the only commands that emit `limited`.
-`status` is summary-first: `count` is complete (`notion`, `torrent` complete/incomplete, `jobs` per stage, `unmatched`, `prunable`), `jobs` is the active queue, `mismatches` is the join report. `--limit N` (default 10) caps only `status` `jobs` and `mismatches`. `status --job <job.json>` returns that job's complete record.
+`status` is summary-first: `count` is complete (`notion`, `torrent` complete/incomplete, `jobs` per stage, `unmatched`), `jobs` is the active queue, `mismatches` is the join report. `--limit N` (default 10) caps only `status` `jobs` and `mismatches`. `status --job <job.json>` returns that job's complete record.
 Dry-run plans and `inventory` stay complete by default. Narrow with filters (`--complete`, `--hash`, `--status`) or drop the limit before decisions.
 
 ## Job file

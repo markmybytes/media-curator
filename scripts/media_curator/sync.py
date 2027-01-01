@@ -8,15 +8,14 @@ from pathlib import Path
 from typing import Any
 
 from media_curator import job as job_state
-from media_curator.services import NotionClient, rich_text, select
-from media_curator.status import NotionStatus, StatusReport, property_text
+from media_curator.services import NotionClient, select
+from media_curator.status import NotionStatus, StatusReport
 
 PENDING_DOWNLOAD = NotionStatus.TODO
 DOWNLOADING = NotionStatus.DOWNLOADING
 DOWNLOADED = NotionStatus.DOWNLOADED
 BLOCKED = NotionStatus.BLOCKED
 DONE = NotionStatus.DONE
-TORRENT_NAME_PROPERTY = "Torrent Name"
 
 _DOWNLOAD_PENDING = frozenset({PENDING_DOWNLOAD, DOWNLOADING})
 _REDOWNLOADABLE = _DOWNLOAD_PENDING | {BLOCKED}
@@ -90,37 +89,6 @@ def _target_for_page(
             return DOWNLOADING
         case _:
             return None
-
-
-def _ensure_torrent_name(
-    client: NotionClient,
-    page_id: str,
-    names: list[str],
-    errors: list[str],
-) -> None:
-    if not names:
-        return
-    try:
-        page = client.get_page(page_id)
-        if not isinstance(page, dict):
-            raise ValueError("Notion page response is not an object")
-        existing = property_text(page, TORRENT_NAME_PROPERTY)
-    except Exception as exc:  # name read failure must not undo the status write
-        errors.append(f"Notion {TORRENT_NAME_PROPERTY} read failed for page {page_id}: {exc}")
-        return
-    lines = existing.splitlines()
-    missing = [name for name in dict.fromkeys(names) if name not in lines]
-    if not missing:
-        return
-    text = existing
-    for name in missing:
-        if text and not text.endswith("\n"):
-            text += "\n"
-        text += name
-    try:
-        client.update_page_properties(page_id, {TORRENT_NAME_PROPERTY: rich_text(text)})
-    except Exception as exc:  # name write failure must not undo the status write
-        errors.append(f"Notion {TORRENT_NAME_PROPERTY} update failed for page {page_id}: {exc}")
 
 
 def _job_history_path(job: dict[str, Any]) -> Path | None:
@@ -250,11 +218,6 @@ def sync_status(
 
         if dry_run:
             continue
-
-        names = [
-            name for job, _ in entries if isinstance((name := job.get("qbit_name")), str) and name
-        ]
-        _ensure_torrent_name(notion_client, page_id, names, result.errors)
 
         if transitioned and current == DONE and new_entries:
             for job, torrent in new_entries:

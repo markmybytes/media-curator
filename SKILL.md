@@ -118,7 +118,6 @@ Collect only missing values:
 - `task deploy` needs user approval every time. `--delete` deletes nothing: it permits a replacement whose candidate lacks files the target has. Target-unique files land in the backup. Backups are never deleted automatically.
 - `task deploy finalize` advances to `Done` only when the state is `promoted`/`promoted_pure_add`, the stage is at least `verify`, and `verify_status == "passed"`. Every other state is report-only.
 - `task organize movie` with several videos needs `--main-video <name>` from the agent. Every other video goes to `EXTRA/`. No flag is a stop condition. When asking the user: others under 40% of the largest are plausibly extras. Comparable sizes are competing versions — a Stage 3 exception with size evidence.
-- `task prune` deletes job files that the tracker reports `Done` and 30 days idle. Run `--dry-run` first. The agent decides when to prune.
 - Default staging path: `task bind` without `--staging-root` derives `<runtime_root>/.media-curator/staging/<job_id>/`. Multi-item releases split first, then bind one job per item with `--staging-root <staging>/_items/<name>` and a distinct `--job-suffix`.
 
 ## Auxiliary subtitles (out of scope)

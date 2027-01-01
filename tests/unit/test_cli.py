@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import json
-import os
 import re
-import time
 from pathlib import Path
 from typing import Any
 
@@ -99,7 +97,6 @@ _LEAF_COMMANDS = (
     ["notion", "set-status"],
     ["notion", "row-create"],
     ["task", "note"],
-    ["task", "prune"],
     ["task", "sync"],
     ["task", "stage"],
     ["task", "bind"],
@@ -381,9 +378,6 @@ def test_status_limit_counts_and_job_summaries(
     one = _raw_job(jobs / "one.json", job_id="one", **base)
     _raw_job(jobs / "two.json", job_id="two", **base)
     _raw_job(jobs / "done.json", job_id="done", **{**base, "stage": "done"})
-    stale = _raw_job(jobs / "stale.json", job_id="stale", **{**base, "stage": "done"})
-    old = time.time() - 31 * 86400
-    os.utime(stale, (old, old))
 
     base_args = ["status", "--source", "job", "--runtime-root", str(root)]
     assert main([*base_args, "--limit", "1"]) == 0
@@ -392,9 +386,8 @@ def test_status_limit_counts_and_job_summaries(
     assert payload["count"] == {
         "notion": {},
         "torrent": {"complete": 0, "incomplete": 0},
-        "jobs": {"organize": 2, "done": 2},
+        "jobs": {"organize": 2, "done": 1},
         "unmatched": {"notion": 0, "torrent": 0},
-        "prunable": 1,
     }
     assert payload["jobs"] == [
         {
@@ -509,92 +502,6 @@ def test_preflight_corrupt_config_exits_one(
 
 
 # --- task nfo / organize / verify -------------------------------------------
-
-
-class PruneNotion:
-    def __init__(self, statuses: dict[str, Any]) -> None:
-        self.statuses = statuses
-
-    def get_page(self, page_id: str) -> dict[str, Any]:
-        value = self.statuses[page_id]
-        if isinstance(value, Exception):
-            raise value
-        return {"id": page_id, "properties": {"Status": {"select": {"name": value}}}}
-
-
-def _stale_job(root: Path, job_id: str, **fields: Any) -> Path:
-    path = _raw_job(
-        root / ".media-curator" / "jobs" / f"{job_id}.json",
-        job_id=job_id,
-        runtime_root=str(root),
-        staging_root=str(root / "staging"),
-        library_root=str(root / "library"),
-        notion_page_id=f"page-{job_id}",
-        qbit_hash=f"hash-{job_id}",
-        **fields,
-    )
-    old = time.time() - 31 * 86400
-    os.utime(path, (old, old))
-    return path
-
-
-def test_task_prune_dry_run_and_delete(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    root = tmp_path / "root"
-    done = {"stage": "done", "verify_status": "passed"}
-    stale_done = _stale_job(root, "stale-done", **done)
-    not_done_row = _stale_job(root, "not-done-row", **done)
-    notion_error = _stale_job(root, "notion-error", **done)
-    fresh = _raw_job(
-        root / ".media-curator" / "jobs" / "fresh.json",
-        job_id="fresh",
-        runtime_root=str(root),
-        staging_root=str(root / "staging"),
-        library_root=str(root / "library"),
-        notion_page_id="page-fresh",
-        qbit_hash="hash-fresh",
-        **done,
-    )
-    unverified = _stale_job(root, "unverified", stage="done", verify_status=None)
-    active = _stale_job(root, "active", stage="organize", verify_status="passed")
-    statuses = {
-        "page-stale-done": "Done",
-        "page-not-done-row": "Downloading",
-        "page-notion-error": NotionError("denied"),
-        "page-fresh": "Done",
-        "page-unverified": "Done",
-        "page-active": "Done",
-    }
-    monkeypatch.setattr(cli, "notion_client", lambda: PruneNotion(statuses))
-    args = ["task", "prune", "--runtime-root", str(root)]
-
-    assert main([*args, "--dry-run"]) == 0
-    payload = json.loads(capsys.readouterr().out)
-    assert payload["dry_run"] is True
-    assert payload["candidates"] == [{"id": "stale-done", "path": str(stale_done)}]
-    assert {item["id"] for item in payload["kept"]} == {"not-done-row", "notion-error"}
-    reasons = {item["id"]: item["reason"] for item in payload["kept"]}
-    assert "Downloading" in reasons["not-done-row"]
-    assert "denied" in reasons["notion-error"]
-    assert stale_done.exists()
-
-    assert main(args) == 0
-    payload = json.loads(capsys.readouterr().out)
-    assert payload["pruned"] == [{"id": "stale-done", "path": str(stale_done)}]
-    assert payload["errors"] == []
-    assert {item["id"] for item in payload["kept"]} == {"not-done-row", "notion-error"}
-    assert not stale_done.exists()
-    for path in (not_done_row, notion_error, fresh, unverified, active):
-        assert path.exists()
-
-    monkeypatch.setattr(
-        cli, "notion_client", lambda: (_ for _ in ()).throw(ValueError("MC_NOTION_TOKEN"))
-    )
-    assert main([*args, "--dry-run"]) == 0
-    payload = json.loads(capsys.readouterr().out)
-    assert payload["candidates"] == []
-    assert {item["id"] for item in payload["kept"]} == {"not-done-row", "notion-error"}
 
 
 def test_task_note_append_dry_run_and_unknown_job(
@@ -786,11 +693,8 @@ def test_verify_movie_success_and_failure(
 
 
 class SyncNotion:
-    def __init__(
-        self, pages: list[dict[str, Any]], *, torrent_name: str = "", fail: bool = False
-    ) -> None:
+    def __init__(self, pages: list[dict[str, Any]], *, fail: bool = False) -> None:
         self.pages = pages
-        self.torrent_name = torrent_name
         self.fail = fail
         self.updates: list[dict[str, Any]] = []
         self.data_source_ids: list[str] = []
@@ -798,10 +702,6 @@ class SyncNotion:
     def query_data_source(self, data_source_id: str, **kwargs: Any) -> dict[str, Any]:
         self.data_source_ids.append(data_source_id)
         return {"results": self.pages, "has_more": False}
-
-    def get_page(self, page_id: str) -> dict[str, Any]:
-        items = [{"plain_text": self.torrent_name}] if self.torrent_name else []
-        return {"id": page_id, "properties": {"Torrent Name": {"rich_text": items}}}
 
     def update_page_properties(self, page_id: str, properties: dict[str, Any]) -> dict[str, Any]:
         if "Status" in properties and self.fail:
@@ -898,14 +798,12 @@ def test_task_sync_apply_writes_and_reopens_done_row(
     assert payload["applied"] == [
         {"job_id": "new", "notion_page_id": "page-1", "from": "Done", "to": "Downloading"}
     ]
-    assert notion.updates[0] == {
-        "page_id": "page-1",
-        "properties": {"Status": {"select": {"name": "Downloading"}}},
-    }
-    assert notion.updates[1] == {
-        "page_id": "page-1",
-        "properties": {"Torrent Name": {"rich_text": [{"text": {"content": "Release Two"}}]}},
-    }
+    assert notion.updates == [
+        {
+            "page_id": "page-1",
+            "properties": {"Status": {"select": {"name": "Downloading"}}},
+        }
+    ]
     reopened = _state(new)
     assert reopened["history"][-1]["task"] == "row_reopened"
     assert "newhashabcde" in reopened["history"][-1]["detail"]

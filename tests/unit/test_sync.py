@@ -10,37 +10,19 @@ import pytest
 
 from media_curator import job as job_state
 from media_curator import sync as sync_module
-from media_curator.services import NotionError, rich_text
+from media_curator.services import NotionError
 from media_curator.status import StatusReport
 from media_curator.sync import SyncReport, sync_status
 
 
 class FakeNotion:
-    def __init__(
-        self,
-        fail_pages: set[str] | None = None,
-        *,
-        torrent_names: str = "",
-        fail_get_pages: set[str] | None = None,
-        fail_torrent_pages: set[str] | None = None,
-    ) -> None:
+    def __init__(self, fail_pages: set[str] | None = None) -> None:
         self.updates: list[dict[str, Any]] = []
         self.fail_pages = fail_pages or set()
-        self.torrent_names = torrent_names
-        self.fail_get_pages = fail_get_pages or set()
-        self.fail_torrent_pages = fail_torrent_pages or set()
-
-    def get_page(self, page_id: str) -> dict[str, Any]:
-        if page_id in self.fail_get_pages:
-            raise NotionError(f"read denied {page_id}")
-        items = [{"plain_text": self.torrent_names}] if self.torrent_names else []
-        return {"id": page_id, "properties": {"Torrent Name": {"rich_text": items}}}
 
     def update_page_properties(self, page_id: str, properties: dict[str, Any]) -> dict[str, Any]:
         if page_id in self.fail_pages:
             raise NotionError(f"denied {page_id}")
-        if page_id in self.fail_torrent_pages and "Torrent Name" in properties:
-            raise NotionError(f"torrent name denied {page_id}")
         self.updates.append({"page_id": page_id, "properties": properties})
         return {"id": page_id}
 
@@ -52,10 +34,9 @@ def _job(
     page_id: str | None = "p1",
     torrent_hash: str | None = "h1",
     verify_status: str | None = None,
-    qbit_name: str | None = None,
     runtime_root: str = "/media",
 ) -> dict[str, Any]:
-    data: dict[str, Any] = {
+    return {
         "job_id": job_id,
         "stage": stage,
         "runtime_root": runtime_root,
@@ -63,9 +44,6 @@ def _job(
         "qbit_hash": torrent_hash,
         "verify_status": verify_status,
     }
-    if qbit_name is not None:
-        data["qbit_name"] = qbit_name
-    return data
 
 
 def _write_job(
@@ -271,45 +249,6 @@ def test_failed_patch_continues_remaining_writes() -> None:
     assert [write["notion_page_id"] for write in result.applied] == ["p2"]
     assert len(result.errors) == 1
     assert "p1" in result.errors[0]
-
-
-def test_torrent_name_fill_append_noop_and_failure() -> None:
-    client = FakeNotion()
-    result = sync_status(
-        _report(
-            jobs=[_job(qbit_name="Release One")],
-            rows=[_row(status="Downloading")],
-            torrents=[_torrent()],
-        ),
-        client,  # ty: ignore[invalid-argument-type]
-    )
-    assert result.errors == []
-    assert client.updates[1]["properties"] == {"Torrent Name": rich_text("Release One")}
-
-    append_client = FakeNotion(torrent_names="Release One")
-    sync_status(
-        _report(
-            jobs=[_job(qbit_name="Release Two")],
-            rows=[_row(status="Downloaded")],
-            torrents=[_torrent()],
-        ),
-        append_client,  # ty: ignore[invalid-argument-type]
-    )
-    assert append_client.updates == [
-        {"page_id": "p1", "properties": {"Torrent Name": rich_text("Release One\nRelease Two")}}
-    ]
-
-    failure = sync_status(
-        _report(
-            jobs=[_job(qbit_name="Release One")],
-            rows=[_row(status="Downloading")],
-            torrents=[_torrent()],
-        ),
-        FakeNotion(fail_get_pages={"p1"}),  # ty: ignore[invalid-argument-type]
-    )
-    assert [write["to"] for write in failure.applied] == ["Downloaded"]
-    assert len(failure.errors) == 1
-    assert "Torrent Name" in failure.errors[0]
 
 
 def _reopen_jobs(tmp_path: Path) -> tuple[list[dict[str, Any]], Path]:
