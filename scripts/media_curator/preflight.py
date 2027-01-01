@@ -40,7 +40,7 @@ _NEEDS_CONTEXT_MESSAGE = (
     "CONTEXT.md at {context_file} is missing or still has the STATUS: template line. "
     "Ask the user about any names to add under Ignored and any notes to add under Notes; "
     "remove the STATUS: template line only after the user approves. "
-    "Missing file: run context init --file {context_file} first. Start no task before this is done."
+    "Missing file: run init --runtime-root {path} first. Start no task before this is done."
 )
 _READY_MESSAGE = (
     "Host is ready. Report the observed state and suggest one next step. Write nothing "
@@ -222,7 +222,9 @@ def run_preflight(*, runtime_root_flag: Path | None = None, live: bool = False) 
         return {
             "state": "needs_context",
             "message": _with_setup_block(
-                _NEEDS_CONTEXT_MESSAGE.format(context_file=config.normalize_path(context_file)),
+                _NEEDS_CONTEXT_MESSAGE.format(
+                    context_file=config.normalize_path(context_file), path=runtime_root
+                ),
                 missing,
             ),
             "runtime_root": runtime_root,

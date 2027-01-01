@@ -87,7 +87,6 @@ _LEAF_COMMANDS = (
     ["preflight"],
     ["status"],
     ["init"],
-    ["context", "init"],
     ["inventory"],
     ["diff"],
     ["probe"],
@@ -116,7 +115,6 @@ _LEAF_COMMANDS = (
     ["task", "deploy", "finalize"],
 )
 _GROUPS = (
-    ["context"],
     ["qbittorrent"],
     ["notion"],
     ["task"],
@@ -313,49 +311,7 @@ def test_qbittorrent_files_requires_url(capsys: pytest.CaptureFixture[str]) -> N
     assert "MC_QBIT_URL" in json.loads(capsys.readouterr().out)["errors"][0]
 
 
-# --- context / inventory / diff / frames ------------------------------------
-
-
-def test_context_init_cli_dry_run_append_and_refusal(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    target = tmp_path / "CONTEXT.md"
-    assert (
-        main(
-            [
-                "context",
-                "init",
-                "--file",
-                str(target),
-                "--note",
-                "NAS mount is Z:",
-                "--dry-run",
-            ]
-        )
-        == 0
-    )
-    payload = json.loads(capsys.readouterr().out)
-    assert payload["dry_run"] is True
-    assert payload["written"] is False
-    assert payload["planned"]["content"] == payload["content"]
-    assert "NAS mount is Z:" in payload["content"]
-    assert not target.exists()
-
-    assert main(["context", "init", "--file", str(target), "--note", "line one"]) == 0
-    capsys.readouterr()
-    assert "line one" in target.read_text(encoding="utf-8")
-
-    filled = tmp_path / "filled.md"
-    original = "# media-curator context\n\n## Notes\n\n- old note\n"
-    filled.write_text(original, encoding="utf-8")
-    assert main(["context", "init", "--file", str(filled)]) == 1
-    error = json.loads(capsys.readouterr().out)["errors"][0]
-    assert "CONTEXT.md is filled" in error
-    assert "never overwrite" in error
-    assert filled.read_text(encoding="utf-8") == original
-    assert main(["context", "init", "--file", str(filled), "--note", "new fact"]) == 0
-    capsys.readouterr()
-    assert "new fact" in filled.read_text(encoding="utf-8")
+# --- inventory / diff / frames ----------------------------------------------
 
 
 def test_inventory_edges(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

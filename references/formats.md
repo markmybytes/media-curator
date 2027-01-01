@@ -21,7 +21,7 @@ services, deploy) live in `workflow.md`.
 | `destination path` | Destination library folder for a release: `<runtime_root>/<Destination value>`. `<Destination value>` is the Notion `Destination` value, a folder name under `runtime_root`. When the folder does not exist, stop and report. |
 | `source_path` | Release path the CLI can open on the current agent host, local or SMB mount. `task bind --source-path` records it and `task stage --source-path` uses it. |
 | `qbit_root` | The qBit-side download root (for example `/downloads`): qBit's own view, not a host path. Lives in `~/.config/media-curator/config.json`, seeded by `init --qbit-root` and never overwritten. |
-| `qbit_mount` | This host's mount of `qbit_root` (for example `//192.168.5.6/qbittorrent`), from `~/.config/media-curator/config.json`, seeded by `init --qbit-mount` and never overwritten. `context init` writes no qBit line. Compose `source_path = qbit_mount + (content_path − qbit_root)`. The qBit-side path never enters job state. |
+| `qbit_mount` | This host's mount of `qbit_root` (for example `//192.168.5.6/qbittorrent`), from `~/.config/media-curator/config.json`, seeded by `init --qbit-mount` and never overwritten. Compose `source_path = qbit_mount + (content_path − qbit_root)`. The qBit-side path never enters job state. |
 | `organize_output_root` | Series candidate area. The CLI creates the series directory under it. Recommended default: `<runtime_root>/.media-curator/organized/<job_id>/`. |
 | `movie_output_root` | Movie candidate area. Organize writes `<movie_output_root>/<movie folder>` under it. Recommended default: `<runtime_root>/.media-curator/organized/<job_id>/`. |
 | `candidate_root` | Actual item directory after organize: `<organize_output_root>/<series dir>` for series, or `<movie_output_root>/<movie folder>` for movies. Deploy consumes this path. |
@@ -68,7 +68,8 @@ file filled. Two sections:
   Covers long-standing private-tracker membership torrents.
 - `## Notes`: dated lines for corrections, quirks, and preferences.
 
-`context init` writes the skeleton. `--note <line>` appends one dated line.
+`init` seeds the skeleton when absent. Append one dated line per new lesson;
+never overwrite a filled file.
 
 A wrong `runtime_root` is an error, not an empty success: the job must resolve at
 `<runtime_root>/.media-curator/jobs/<job_id>.json`. Discovery never lies: a

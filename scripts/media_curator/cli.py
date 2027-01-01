@@ -420,14 +420,6 @@ def _run_frames(args: argparse.Namespace) -> int:
     return 0
 
 
-def _run_context_init(args: argparse.Namespace) -> int:
-    result = init_mod.fill_context_file(args.file, args.note, dry_run=args.dry_run)
-    if args.dry_run:
-        result["planned"] = {"file": result["file"], "content": result["content"]}
-    output.emit(result)
-    return 0
-
-
 def _run_status(args: argparse.Namespace) -> int:
     notion = data_source_id = None
     qbit = None
@@ -964,8 +956,7 @@ status|Show job and source status|_run_status|job root --stage --notion-status -
 +--source:enum(all,notion,qbittorrent,job)=all
 init|Set up and verify the workspace environment|_run_init|root live
 +--qbit-mount:npath --qbit-root:qpath
-context|Initialize or fill CONTEXT.md
-  init|Fill a missing or template CONTEXT.md|_run_context_init|--file:npath! --note:append dry
+
 inventory|List files and detected roles|_run_inventory|path:path
 diff|Diff two directory trees as JSON|_run_diff|a_root:path b_root:path
 probe|Probe a media file|_run_probe|file:path

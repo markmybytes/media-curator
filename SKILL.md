@@ -157,7 +157,6 @@ filesystem-mutating command takes `--dry-run`.
 ```bash
 preflight [--live]
 init --runtime-root <runtime-root> [--live]
-context init --file <CONTEXT.md> [--note <line>]...
 status --notion-status <status> --qbit-state <state> --source all|notion|qbittorrent|job
 qbittorrent list --complete
 qbittorrent export <hash> release.torrent --dry-run [--archive-dir <dir>]
@@ -255,8 +254,8 @@ Command facts the help does not carry:
    (e.g. `/downloads`). Third: this host's mount of it. Seed all with
    one command:
    `init --runtime-root <path> --qbit-root <path> --qbit-mount <path>`.
-   `context init`
-   writes the CONTEXT.md skeleton. When preflight reports
+   `init` also seeds the `CONTEXT.md` skeleton when absent.
+   When preflight reports
    `config.missing`, ask for the missing items before any task —
    missing secrets or mounts never stall mid-chain. This is the only
    time the user fills anything.

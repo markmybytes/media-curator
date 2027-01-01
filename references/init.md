@@ -36,8 +36,8 @@ path. Never search the host's drives, home directory, or temp folders for an
 existing root.
 
 Setup runs once per host. Stage 0 order: `init --runtime-root <path> --qbit-root <path> --qbit-mount <path>`
-→ user hand-edits secrets → `context init` writes the `CONTEXT.md` skeleton →
-fill it and remove the template marker → `init --live` verification.
+(seeds `.media-curator/` and the `CONTEXT.md` skeleton) → user hand-edits secrets →
+fill `CONTEXT.md` and remove the template marker → `init --live` verification.
 
 ## Run
 
@@ -45,7 +45,6 @@ Run from the skill's `scripts/` directory: `uv run --no-project python -m media_
 
 ```bash
 init --runtime-root <runtime-root> [--qbit-root <path>] [--qbit-mount <path>] [--live]
-context init --file <CONTEXT.md> [--note <line>]...
 ```
 
 Env files never live inside the skill package — upgrades replace the
@@ -77,7 +76,7 @@ never overwrites an existing key. `--qbit-root` fills `qbit_root` and
 | `no_runtime_root` | `runtime_root` is not set in `config.json` and the invocation passes no `--runtime-root` flag | Ask the user for the runtime root path, then run `init --runtime-root <path>` |
 | `runtime_root_missing` | The configured path is not an existing directory | Ask the user to state this host's mount path |
 | `needs_init` | The root exists, `.media-curator/` is missing | Ask the user to approve the path, then run `init --runtime-root <path>` |
-| `needs_context` | `CONTEXT.md` is missing or still carries the template marker | Write it with `context init`, fill it, remove the template marker |
+| `needs_context` | `CONTEXT.md` is missing or still carries the template marker | Run `init --runtime-root <path>` to seed a missing skeleton, fill it, remove the template marker |
 | `ready` | Setup is complete | Report the observed state and suggest one next step |
 
 `preflight` returns a v3 payload with these top-level keys: `state`,
@@ -111,9 +110,9 @@ report-only and never fails a run.
 Notion `Destination` values with the top-level folders under the runtime root.
 Report every live value whose folder `<runtime_root>/<Destination>` is missing.
 
-`context init` writes the `CONTEXT.md` skeleton from the packaged template. It
-refuses when the file is already filled (no template marker). `--note <line>`
-appends one dated line. `context init` writes no qBit line. The qBit-side root
+`CONTEXT.md` is a plain memory file the agent edits directly. The packaged
+skeleton is seeded by `init` when absent. Keep the `Ignored` list and append
+dated lines under `Notes`; never overwrite a filled file. The qBit-side root
 lives in `config.json` as `qbit_root` and this host's mount as `qbit_mount`,
 seeded by `init --qbit-root` and `init --qbit-mount`. `save_path` arrives per
 torrent from the API as evidence only.
@@ -127,13 +126,12 @@ torrent from the API as evidence only.
 | Secrets and config | Report `MC_NOTION_TOKEN`, `MC_NOTION_DATA_SOURCE_ID`, `MC_QBIT_URL` presence and `config.missing` with its where-to-fill hints. Report `runtime_root_source` (`config` or `flag`). When `config.missing` is non-empty, `preflight` exits 1 and its message ends with `Setup incomplete. Ask the user for: <items> before any task.` | Missing secrets mean the real env and share env lack values. Point the user at the share env file and line for each secret key. Missing `qbit_mount` or `qbit_root` means the user fills `config.json`. Ask for and complete the missing items before any task. Never invent values and never accept secrets in chat. |
 | Config and env files | Seed `config.json` by JSON merge and never overwrite an existing key. `--qbit-root` fills `qbit_root` and `--qbit-mount` fills `qbit_mount`. Seed the share env from `env.sample` minus per-host keys when absent. Report seeded paths. | After seeding, point the user at the share env file and the line for each secret key. The user types them there. Never invent values. Re-run init to verify. |
 | Live ping (`--live`) | Query Notion (1 page) and qBit (torrent list). Report ok or the error text. | Interpret: 401 = bad token. DNS failure = wrong host. Refused = service down. Report to the user. Do not retry blindly. |
-| ffmpeg | Report presence only. Never an error. | If absent: fine for v1 (probe/frames degrade). Say so once. |
-| CONTEXT.md | `context init` writes the skeleton when absent and refuses when already filled. | Fill the plain memory file from `formats.md` (§Context file), then remove the template marker. Use `--note` for later additions. |
+| ffmpeg | Report presence only. Never an error. | If absent: fine for v1 (probe degrades). Say so once. |
+| CONTEXT.md | `init` seeds the skeleton when absent and never overwrites. | Hand-edit the plain memory file from `formats.md` (§Context file), remove the template marker, and append later lessons as dated lines. |
 
 ## Stop conditions specific to init
 
 - runtime_root missing or not a directory.
 - Required secret or config key absent (verification runs always, with or without `--live`).
-- `context init` refuses because the file is already filled.
 - A live Notion `Destination` value has no matching folder `<runtime_root>/<Destination>`.
 - The `CONTEXT.md` template marker is still present.

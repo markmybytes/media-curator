@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +10,7 @@ import pytest
 
 import media_curator.config as config
 import media_curator.init as init_mod
-from media_curator.init import fill_context_file, run_init
+from media_curator.init import run_init
 
 _MC_ENV = (
     "MC_QBIT_URL",
@@ -291,41 +290,3 @@ def test_ffmpeg_check_exact_strings_and_skip(
 
     skipped = run_init(root, ffmpeg_check=False).to_dict()
     assert "ffmpeg" not in _checks(skipped)
-
-
-def test_context_init_dry_run_and_notes(tmp_path: Path) -> None:
-    target = tmp_path / "CONTEXT.md"
-    today = date.today().isoformat()
-
-    dry = fill_context_file(target, ["NAS mount is Z:"], dry_run=True)
-    assert dry["dry_run"] is True
-    assert dry["written"] is False
-    assert "STATUS: template" in dry["content"]
-    assert f"- {today}: NAS mount is Z:" in dry["content"]
-    assert not target.exists()
-
-    filled = fill_context_file(target, ["line one"])
-    assert filled["written"] is True
-    text = target.read_text(encoding="utf-8")
-    assert f"- {today}: line one" in text
-
-
-def test_context_init_refuses_filled_file_and_appends_notes(tmp_path: Path) -> None:
-    target = tmp_path / "CONTEXT.md"
-    original = "# media-curator context\n\n## Notes\n\n- old note\n"
-    target.write_text(original, encoding="utf-8")
-
-    with pytest.raises(ValueError) as exc_info:
-        fill_context_file(target, [])
-    message = str(exc_info.value)
-    assert "CONTEXT.md is filled" in message
-    assert "append via dated entries instead" in message
-    assert "never overwrite" in message
-    assert target.read_text(encoding="utf-8") == original
-
-    result = fill_context_file(target, ["new fact"])
-    today = date.today().isoformat()
-    text = target.read_text(encoding="utf-8")
-    assert f"- {today}: new fact" in text
-    assert text.index("- old note") < text.index("new fact")
-    assert result["appended"] == [f"- {today}: new fact"]
