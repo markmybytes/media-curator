@@ -38,9 +38,13 @@ def _isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-def _job_file(tmp_path: Path, *, stage: str = "download", **fields: Any) -> Path:
-    path = tmp_path / "job.json"
+def _raw_job(path: Path, **fields: Any) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(fields), encoding="utf-8")
+    return path
+
+
+def _job_file(tmp_path: Path, *, stage: str = "download", **fields: Any) -> Path:
     data: dict[str, Any] = {
         "job_id": "job-1",
         "stage": stage,
@@ -51,8 +55,7 @@ def _job_file(tmp_path: Path, *, stage: str = "download", **fields: Any) -> Path
         "qbit_hash": "abc123",
     }
     data.update(fields)
-    path.write_text(json.dumps(data), encoding="utf-8")
-    return path
+    return _raw_job(tmp_path / "job.json", **data)
 
 
 def _state(path: Path) -> dict[str, Any]:
@@ -679,6 +682,25 @@ def test_task_sync_rejects_missing_env(tmp_path: Path, capsys: pytest.CaptureFix
         assert any(name in error for error in errors)
 
 
+def _sync_root(tmp_path: Path) -> Path:
+    root = tmp_path / "root"
+    (root / ".media-curator" / "jobs").mkdir(parents=True)
+    return root
+
+
+def _job_fields(root: Path, job_id: str, **extra: Any) -> dict[str, Any]:
+    return {
+        "job_id": job_id,
+        "stage": "download",
+        "runtime_root": str(root),
+        "staging_root": str(root / "staging"),
+        "library_root": str(root / "library"),
+        "notion_page_id": "page-1",
+        "qbit_hash": "abc123",
+        **extra,
+    }
+
+
 def test_task_sync_apply_writes_and_reopens_done_row(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -688,40 +710,15 @@ def test_task_sync_apply_writes_and_reopens_done_row(
         ("MC_QBIT_URL", "http://localhost:8080"),
     ):
         monkeypatch.setenv(name, value)
-    root = tmp_path / "root"
+    root = _sync_root(tmp_path)
     jobs = root / ".media-curator" / "jobs"
-    jobs.mkdir(parents=True)
-    old = jobs / "old.json"
-    old.write_text(
-        json.dumps(
-            {
-                "job_id": "old",
-                "stage": "done",
-                "runtime_root": str(root),
-                "staging_root": str(root / "staging"),
-                "library_root": str(root / "library"),
-                "notion_page_id": "page-1",
-                "qbit_hash": "oldhash000000",
-                "verify_status": "passed",
-            }
-        ),
-        encoding="utf-8",
+    _raw_job(
+        jobs / "old.json",
+        **_job_fields(root, "old", stage="done", qbit_hash="oldhash000000", verify_status="passed"),
     )
-    new = jobs / "new.json"
-    new.write_text(
-        json.dumps(
-            {
-                "job_id": "new",
-                "stage": "download",
-                "runtime_root": str(root),
-                "staging_root": str(root / "staging"),
-                "library_root": str(root / "library"),
-                "notion_page_id": "page-1",
-                "qbit_hash": "newhashabcdef123456",
-                "qbit_name": "Release Two",
-            }
-        ),
-        encoding="utf-8",
+    new = _raw_job(
+        jobs / "new.json",
+        **_job_fields(root, "new", qbit_hash="newhashabcdef123456", qbit_name="Release Two"),
     )
     notion = SyncNotion([_page("page-1", "Done")])
     qbit = SyncQBit([_torrent("newhashabcdef123456", complete=False)])
@@ -756,23 +753,8 @@ def test_task_sync_failed_update_reports_error(
         ("MC_QBIT_URL", "http://localhost:8080"),
     ):
         monkeypatch.setenv(name, value)
-    root = tmp_path / "root"
-    jobs = root / ".media-curator" / "jobs"
-    jobs.mkdir(parents=True)
-    (jobs / "job-1.json").write_text(
-        json.dumps(
-            {
-                "job_id": "job-1",
-                "stage": "download",
-                "runtime_root": str(root),
-                "staging_root": str(root / "staging"),
-                "library_root": str(root / "library"),
-                "notion_page_id": "page-1",
-                "qbit_hash": "abc123",
-            }
-        ),
-        encoding="utf-8",
-    )
+    root = _sync_root(tmp_path)
+    _raw_job(root / ".media-curator" / "jobs" / "job-1.json", **_job_fields(root, "job-1"))
     notion = SyncNotion([_page("page-1", "Downloading")], fail=True)
     qbit = SyncQBit([_torrent("abc123", complete=True)])
     monkeypatch.setattr(cli, "notion_client", lambda: notion)

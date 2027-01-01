@@ -11,13 +11,20 @@ import pytest
 from media_curator.mapping import EpisodeMapping, MappingError, from_dict, load, to_dict
 
 
+def _episode(
+    file: str = "Show - 01.mkv",
+    season: int = 1,
+    episode: int = 1,
+    title: str = "One",
+    **extra: Any,
+) -> dict[str, Any]:
+    return {"file": file, "season": season, "episode": episode, "title": title, **extra}
+
+
 def _valid_map() -> dict[str, Any]:
     return {
         "series": {"title": "Show", "year": 2026, "tmdb_id": 123},
-        "episodes": [
-            {"file": "Show - 01.mkv", "season": 1, "episode": 1, "title": "One"},
-            {"file": "Show - SP01.mkv", "season": 0, "episode": 2, "title": "Special"},
-        ],
+        "episodes": [_episode(), _episode("Show - SP01.mkv", 0, 2, "Special")],
     }
 
 
@@ -69,55 +76,26 @@ def test_invalid_original_language_rejected(value: object) -> None:
         from_dict(mapping)
 
 
-def test_duplicate_episode_number_rejected() -> None:
+@pytest.mark.parametrize(
+    ("index", "override", "match"),
+    [
+        (1, _episode("Show - SP01.mkv", 1, 1, "Duplicate"), "season/episode pairs must be unique"),
+        (0, _episode("/outside/Show.mkv"), "safe relative path"),
+        (
+            1,
+            _episode("nested/Show - 01.mkv", 0, 2, "Duplicate basename"),
+            "basenames must be unique",
+        ),
+        (0, _episode(title="   "), "title must be a non-empty string"),
+        (0, _episode(episode_end=0), "episode_end must be >= episode"),
+        (0, _episode(episode_end=-1), "non-negative integer"),
+    ],
+)
+def test_episode_validation_rejections(index: int, override: dict[str, Any], match: str) -> None:
     value = _valid_map()
-    value["episodes"][1] = {
-        "file": "Show - SP01.mkv",
-        "season": 1,
-        "episode": 1,
-        "title": "Duplicate",
-    }
+    value["episodes"][index] = override
 
-    with pytest.raises(MappingError, match="season/episode pairs must be unique"):
-        from_dict(value)
-
-
-def test_absolute_file_rejected() -> None:
-    value = _valid_map()
-    value["episodes"][0] = {
-        "file": "/outside/Show.mkv",
-        "season": 1,
-        "episode": 1,
-        "title": "One",
-    }
-
-    with pytest.raises(MappingError, match="safe relative path"):
-        from_dict(value)
-
-
-def test_duplicate_basename_rejected() -> None:
-    value = _valid_map()
-    value["episodes"][1] = {
-        "file": "nested/Show - 01.mkv",
-        "season": 0,
-        "episode": 2,
-        "title": "Duplicate basename",
-    }
-
-    with pytest.raises(MappingError, match="basenames must be unique"):
-        from_dict(value)
-
-
-def test_blank_title_rejected() -> None:
-    value = _valid_map()
-    value["episodes"][0] = {
-        "file": "Show - 01.mkv",
-        "season": 1,
-        "episode": 1,
-        "title": "   ",
-    }
-
-    with pytest.raises(MappingError, match="title must be a non-empty string"):
+    with pytest.raises(MappingError, match=match):
         from_dict(value)
 
 
@@ -138,62 +116,22 @@ def test_episode_end_round_trip() -> None:
     assert to_dict(episode_map) == value
 
 
-def test_episode_end_before_episode_rejected() -> None:
+@pytest.mark.parametrize(
+    "episodes",
+    [
+        [
+            _episode("Show - 01-03.mkv", episode_end=3, title="Batch one"),
+            _episode("Show - 03-04.mkv", 1, 3, "Batch two", episode_end=4),
+        ],
+        [
+            _episode("Show - 01-02.mkv", episode_end=2, title="Batch"),
+            _episode("Show - 02.mkv", 1, 2, "Single"),
+        ],
+    ],
+)
+def test_overlapping_episode_ranges_rejected(episodes: list[dict[str, Any]]) -> None:
     value = _valid_map()
-    value["episodes"][0]["episode_end"] = 0
-
-    with pytest.raises(MappingError, match="episode_end must be >= episode"):
-        from_dict(value)
-
-
-def test_negative_episode_end_rejected() -> None:
-    value = _valid_map()
-    value["episodes"][0]["episode_end"] = -1
-
-    with pytest.raises(MappingError, match="non-negative integer"):
-        from_dict(value)
-
-
-def test_overlapping_episode_ranges_rejected() -> None:
-    value = _valid_map()
-    value["episodes"] = [
-        {
-            "file": "Show - 01-03.mkv",
-            "season": 1,
-            "episode": 1,
-            "episode_end": 3,
-            "title": "Batch one",
-        },
-        {
-            "file": "Show - 03-04.mkv",
-            "season": 1,
-            "episode": 3,
-            "episode_end": 4,
-            "title": "Batch two",
-        },
-    ]
-
-    with pytest.raises(MappingError, match="episode ranges must not overlap"):
-        from_dict(value)
-
-
-def test_single_inside_range_rejected() -> None:
-    value = _valid_map()
-    value["episodes"] = [
-        {
-            "file": "Show - 01-02.mkv",
-            "season": 1,
-            "episode": 1,
-            "episode_end": 2,
-            "title": "Batch",
-        },
-        {
-            "file": "Show - 02.mkv",
-            "season": 1,
-            "episode": 2,
-            "title": "Single",
-        },
-    ]
+    value["episodes"] = episodes
 
     with pytest.raises(MappingError, match="episode ranges must not overlap"):
         from_dict(value)
@@ -203,27 +141,9 @@ def test_adjacent_ranges_and_other_seasons_allowed() -> None:
     value = {
         "series": {"title": "Show"},
         "episodes": [
-            {
-                "file": "Show - 01-02.mkv",
-                "season": 1,
-                "episode": 1,
-                "episode_end": 2,
-                "title": "Batch one",
-            },
-            {
-                "file": "Show - 03-04.mkv",
-                "season": 1,
-                "episode": 3,
-                "episode_end": 4,
-                "title": "Batch two",
-            },
-            {
-                "file": "Show - S00E01.mkv",
-                "season": 0,
-                "episode": 1,
-                "episode_end": 2,
-                "title": "Special",
-            },
+            _episode("Show - 01-02.mkv", episode_end=2, title="Batch one"),
+            _episode("Show - 03-04.mkv", 1, 3, "Batch two", episode_end=4),
+            _episode("Show - S00E01.mkv", 0, 1, "Special", episode_end=2),
         ],
     }
 

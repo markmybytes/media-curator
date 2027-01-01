@@ -6,6 +6,7 @@ import json
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -22,6 +23,21 @@ from media_curator.media import (
 
 def _fake_subprocess(run: object) -> SimpleNamespace:
     return SimpleNamespace(run=run, TimeoutExpired=subprocess.TimeoutExpired)
+
+
+def _patch_media(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    binaries: tuple[str, ...] = ("ffprobe", "ffmpeg"),
+    run: Any = None,
+) -> None:
+    monkeypatch.setattr(
+        media_mod,
+        "shutil",
+        SimpleNamespace(which=lambda name: name if name in binaries else None),
+    )
+    if run is not None:
+        monkeypatch.setattr(media_mod, "subprocess", _fake_subprocess(run))
 
 
 def _probe_json(subtitle_streams: int = 1, duration: str | None = "1425.5") -> str:
@@ -42,12 +58,9 @@ def _completed(cmd: list[str], code: int = 0, stdout: str = "", stderr: str = ""
 
 
 def test_probe_available_reflects_which(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(media_mod, "shutil", SimpleNamespace(which=lambda _name: None))
+    _patch_media(monkeypatch, binaries=())
     assert probe_available() is False
-
-    monkeypatch.setattr(
-        media_mod, "shutil", SimpleNamespace(which=lambda _name: "/usr/bin/ffprobe")
-    )
+    _patch_media(monkeypatch, binaries=("ffprobe",))
     assert probe_available() is True
 
 
@@ -60,9 +73,7 @@ def test_probe_parses_metadata(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
         calls.append(cmd)
         return _completed(cmd, stdout=_probe_json(subtitle_streams=2))
 
-    monkeypatch.setattr(media_mod, "shutil", SimpleNamespace(which=lambda _name: "ffprobe"))
-    monkeypatch.setattr(media_mod, "subprocess", _fake_subprocess(fake_run))
-
+    _patch_media(monkeypatch, run=fake_run)
     result = probe(media)
 
     assert result == {
@@ -80,31 +91,25 @@ def test_probe_parses_metadata(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
 
 
 def test_probe_missing_binary_raises(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(media_mod, "shutil", SimpleNamespace(which=lambda _name: None))
+    _patch_media(monkeypatch, binaries=())
     with pytest.raises(InspectError, match="ffprobe"):
         probe(tmp_path / "episode.mkv")
 
 
 def test_probe_failure_raises(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(media_mod, "shutil", SimpleNamespace(which=lambda _name: "ffprobe"))
-    monkeypatch.setattr(
-        media_mod,
-        "subprocess",
-        _fake_subprocess(lambda cmd, **_: _completed(cmd, code=1, stderr="boom")),
+    _patch_media(
+        monkeypatch,
+        binaries=("ffprobe",),
+        run=lambda cmd, **_: _completed(cmd, code=1, stderr="boom"),
     )
-
     with pytest.raises(InspectError, match="boom"):
         probe(tmp_path / "episode.mkv")
 
 
 def test_probe_invalid_json_raises(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(media_mod, "shutil", SimpleNamespace(which=lambda _name: "ffprobe"))
-    monkeypatch.setattr(
-        media_mod,
-        "subprocess",
-        _fake_subprocess(lambda cmd, **_: _completed(cmd, stdout="not json")),
+    _patch_media(
+        monkeypatch, binaries=("ffprobe",), run=lambda cmd, **_: _completed(cmd, stdout="not json")
     )
-
     with pytest.raises(InspectError, match="invalid JSON"):
         probe(tmp_path / "episode.mkv")
 
@@ -121,9 +126,7 @@ def test_frames_uses_fractional_positions_and_seeks_before_input(
         calls.append((cmd, kwargs))
         return _completed(cmd)
 
-    monkeypatch.setattr(media_mod, "shutil", SimpleNamespace(which=lambda _name: "ffmpeg"))
-    monkeypatch.setattr(media_mod, "subprocess", _fake_subprocess(fake_run))
-
+    _patch_media(monkeypatch, run=fake_run)
     outputs = frames(media, [0.0, 0.5, 1.0], out_dir, runtime_seconds=100.0)
 
     assert outputs == [
@@ -153,66 +156,38 @@ def test_frames_uses_probe_runtime_when_not_given(
             return _completed(cmd, stdout=_probe_json(duration="60"))
         return _completed(cmd)
 
-    monkeypatch.setattr(media_mod, "shutil", SimpleNamespace(which=lambda name: name))
-    monkeypatch.setattr(media_mod, "subprocess", _fake_subprocess(fake_run))
-
+    _patch_media(monkeypatch, run=fake_run)
     frames(media, [0.25], tmp_path / "out")
-
     ffmpeg_cmd = next(cmd for cmd in calls if cmd[0] == "ffmpeg")
     assert ffmpeg_cmd[ffmpeg_cmd.index("-ss") + 1] == "15.000"
 
 
-def test_frames_missing_ffmpeg_raises(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(
-        media_mod,
-        "shutil",
-        SimpleNamespace(which=lambda name: None if name == "ffmpeg" else "ffprobe"),
-    )
+def test_frames_error_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _patch_media(monkeypatch, binaries=("ffprobe",))
     with pytest.raises(InspectError, match="ffmpeg"):
         frames(tmp_path / "episode.mkv", [0.5], tmp_path / "out", runtime_seconds=10.0)
 
-
-def test_frames_missing_runtime_raises(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(media_mod, "shutil", SimpleNamespace(which=lambda name: name))
-    monkeypatch.setattr(
-        media_mod,
-        "subprocess",
-        _fake_subprocess(lambda cmd, **_: _completed(cmd, stdout=_probe_json(duration=None))),
-    )
-
-    with pytest.raises(InspectError, match="runtime unknown"):
-        frames(tmp_path / "episode.mkv", [0.5], tmp_path / "out")
-
-
-def test_frames_missing_ffprobe_without_runtime_raises(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setattr(
-        media_mod,
-        "shutil",
-        SimpleNamespace(which=lambda name: "ffmpeg" if name == "ffmpeg" else None),
-    )
+    _patch_media(monkeypatch, binaries=("ffmpeg",))
     with pytest.raises(InspectError, match="ffprobe"):
         frames(tmp_path / "episode.mkv", [0.5], tmp_path / "out")
 
+    _patch_media(
+        monkeypatch,
+        run=lambda cmd, **_: _completed(cmd, stdout=_probe_json(duration=None)),
+    )
+    with pytest.raises(InspectError, match="runtime unknown"):
+        frames(tmp_path / "episode.mkv", [0.5], tmp_path / "out")
 
-def test_frames_rejects_out_of_range_position(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setattr(media_mod, "shutil", SimpleNamespace(which=lambda name: name))
+    _patch_media(monkeypatch)
     with pytest.raises(ValueError, match="between 0 and 1"):
         frames(tmp_path / "episode.mkv", [1.5], tmp_path / "out", runtime_seconds=10.0)
 
-
-def test_frames_ffmpeg_failure_raises(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    def fake_run(cmd: list[str], **kwargs: object) -> object:
+    def failing_run(cmd: list[str], **kwargs: object) -> object:
         if cmd[0] == "ffmpeg":
             return _completed(cmd, code=1, stderr="bad seek")
         return _completed(cmd)
 
-    monkeypatch.setattr(media_mod, "shutil", SimpleNamespace(which=lambda name: name))
-    monkeypatch.setattr(media_mod, "subprocess", _fake_subprocess(fake_run))
-
+    _patch_media(monkeypatch, run=failing_run)
     with pytest.raises(InspectError, match="bad seek"):
         frames(tmp_path / "episode.mkv", [0.5], tmp_path / "out", runtime_seconds=10.0)
 
@@ -220,31 +195,23 @@ def test_frames_ffmpeg_failure_raises(monkeypatch: pytest.MonkeyPatch, tmp_path:
 def test_subtitle_state_verified_from_probe(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setattr(media_mod, "shutil", SimpleNamespace(which=lambda _name: "ffprobe"))
-    monkeypatch.setattr(
-        media_mod,
-        "subprocess",
-        _fake_subprocess(lambda cmd, **_: _completed(cmd, stdout=_probe_json(subtitle_streams=2))),
+    _patch_media(
+        monkeypatch,
+        binaries=("ffprobe",),
+        run=lambda cmd, **_: _completed(cmd, stdout=_probe_json(subtitle_streams=2)),
+    )
+    assert subtitle_track_state(tmp_path / "Show S01E01.mkv") == SubtitleState(
+        "verified", "embedded streams: 2"
     )
 
-    result = subtitle_track_state(tmp_path / "Show S01E01.mkv")
-
-    assert result == SubtitleState("verified", "embedded streams: 2")
-
-
-def test_subtitle_state_probe_zero_streams_is_verified_zero(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setattr(media_mod, "shutil", SimpleNamespace(which=lambda _name: "ffprobe"))
-    monkeypatch.setattr(
-        media_mod,
-        "subprocess",
-        _fake_subprocess(lambda cmd, **_: _completed(cmd, stdout=_probe_json(subtitle_streams=0))),
+    _patch_media(
+        monkeypatch,
+        binaries=("ffprobe",),
+        run=lambda cmd, **_: _completed(cmd, stdout=_probe_json(subtitle_streams=0)),
     )
-
-    result = subtitle_track_state(tmp_path / "Show [内嵌] S01E01.mkv")
-
-    assert result == SubtitleState("verified", "embedded streams: 0")
+    assert subtitle_track_state(tmp_path / "Show [内嵌] S01E01.mkv") == SubtitleState(
+        "verified", "embedded streams: 0"
+    )
 
 
 @pytest.mark.parametrize(
@@ -264,10 +231,8 @@ def test_subtitle_state_probe_zero_streams_is_verified_zero(
 def test_subtitle_state_inferred_from_filename_without_ffprobe(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, name: str, token: str
 ) -> None:
-    monkeypatch.setattr(media_mod, "shutil", SimpleNamespace(which=lambda _name: None))
-
+    _patch_media(monkeypatch, binaries=())
     result = subtitle_track_state(tmp_path / name)
-
     assert result == SubtitleState("inferred", f"filename tag: {token}")
 
 
@@ -275,33 +240,26 @@ def test_subtitle_state_inferred_from_filename_without_ffprobe(
 def test_subtitle_state_external_marker_is_uninferable(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, name: str
 ) -> None:
-    monkeypatch.setattr(media_mod, "shutil", SimpleNamespace(which=lambda _name: None))
-
+    _patch_media(monkeypatch, binaries=())
     result = subtitle_track_state(tmp_path / name)
-
     assert result == SubtitleState("uninferable", "external-sidecar marker")
 
 
 def test_subtitle_state_no_tag_is_uninferable(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setattr(media_mod, "shutil", SimpleNamespace(which=lambda _name: None))
-
+    _patch_media(monkeypatch, binaries=())
     result = subtitle_track_state(tmp_path / "Show S01E01.mkv")
-
     assert result == SubtitleState("uninferable", "no tag evidence")
 
 
 def test_subtitle_state_probe_failure_falls_back_to_filename(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setattr(media_mod, "shutil", SimpleNamespace(which=lambda _name: "ffprobe"))
-    monkeypatch.setattr(
-        media_mod,
-        "subprocess",
-        _fake_subprocess(lambda cmd, **_: _completed(cmd, code=1, stderr="probe failed")),
+    _patch_media(
+        monkeypatch,
+        binaries=("ffprobe",),
+        run=lambda cmd, **_: _completed(cmd, code=1, stderr="probe failed"),
     )
-
     result = subtitle_track_state(tmp_path / "Show [内嵌] S01E01.mkv")
-
     assert result == SubtitleState("inferred", "filename tag: 内嵌")

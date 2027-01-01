@@ -43,13 +43,7 @@ def _error(code: int, body: bytes = b"", **headers: str) -> HTTPError:
     message = Message()
     for key, value in headers.items():
         message[key.replace("_", "-")] = value
-    return HTTPError(
-        "https://example.test/x",
-        code,
-        "error",
-        message,
-        io.BytesIO(body),
-    )
+    return HTTPError("https://example.test/x", code, "error", message, io.BytesIO(body))
 
 
 def _request() -> Request:
@@ -67,15 +61,24 @@ def test_success_returns_body_without_sleep() -> None:
     assert opener.calls == 1
 
 
-def test_5xx_retries_with_backoff_then_succeeds() -> None:
-    opener: Any = _ScriptedOpener([_error(503), _error(500, b"oops"), b"ok"])
+@pytest.mark.parametrize(
+    ("outcomes", "expected_sleeps"),
+    [
+        ([_error(503), _error(500, b"oops"), b"ok"], [0.5, 1.0]),
+        ([_error(503, Retry_After="4"), b"ok"], [4.0]),
+        ([_error(429, Retry_After="7"), b"ok"], [7.0]),
+        ([_error(429), b"ok"], [0.5]),
+    ],
+)
+def test_retry_then_success(outcomes: list[object], expected_sleeps: list[float]) -> None:
+    opener: Any = _ScriptedOpener(outcomes)
     sleeps: list[float] = []
 
     body = request_with_retry(opener, _request(), timeout=5.0, attempts=3, sleep=sleeps.append)
 
     assert body == b"ok"
-    assert opener.calls == 3
-    assert sleeps == [0.5, 1.0]
+    assert opener.calls == len(expected_sleeps) + 1
+    assert sleeps == expected_sleeps
 
 
 def test_default_attempts_allows_three_retries() -> None:
@@ -89,72 +92,51 @@ def test_default_attempts_allows_three_retries() -> None:
     assert sleeps == [0.5, 1.0, 2.0]
 
 
-def test_5xx_honors_retry_after_header() -> None:
-    opener: Any = _ScriptedOpener([_error(503, Retry_After="4"), b"ok"])
-    sleeps: list[float] = []
-
-    body = request_with_retry(opener, _request(), timeout=5.0, sleep=sleeps.append)
-
-    assert body == b"ok"
-    assert sleeps == [4.0]
-
-
-def test_5xx_exhausts_attempts_with_status_error() -> None:
-    opener: Any = _ScriptedOpener([_error(502, b"bad gateway") for _ in range(3)])
-    sleeps: list[float] = []
-
-    with pytest.raises(HTTPStatusError) as exc_info:
-        request_with_retry(opener, _request(), timeout=5.0, attempts=3, sleep=sleeps.append)
-
-    assert exc_info.value.code == 502
-    assert exc_info.value.detail == "bad gateway"
-    assert opener.calls == 3
-    assert len(sleeps) == 2
-
-
-def test_other_4xx_is_not_retried() -> None:
-    opener: Any = _ScriptedOpener([_error(404, b"missing")])
-    sleeps: list[float] = []
-
-    with pytest.raises(HTTPStatusError) as exc_info:
-        request_with_retry(opener, _request(), timeout=5.0, attempts=3, sleep=sleeps.append)
-
-    assert exc_info.value.code == 404
-    assert exc_info.value.detail == "missing"
-    assert opener.calls == 1
-    assert sleeps == []
-
-
-def test_429_honors_retry_after_header() -> None:
-    opener: Any = _ScriptedOpener([_error(429, Retry_After="7"), b"ok"])
-    sleeps: list[float] = []
-
-    body = request_with_retry(opener, _request(), timeout=5.0, attempts=3, sleep=sleeps.append)
-
-    assert body == b"ok"
-    assert sleeps == [7.0]
-    assert opener.calls == 2
-
-
-def test_429_without_retry_after_uses_backoff() -> None:
-    opener: Any = _ScriptedOpener([_error(429), b"ok"])
-    sleeps: list[float] = []
-
-    request_with_retry(opener, _request(), timeout=5.0, attempts=3, sleep=sleeps.append)
-
-    assert sleeps == [0.5]
-
-
-def test_retry_after_survives_exhausted_429() -> None:
-    opener: Any = _ScriptedOpener([_error(429, Retry_After="3") for _ in range(3)])
+@pytest.mark.parametrize(
+    ("outcomes", "kwargs", "code", "detail", "retry_after", "expected_sleeps", "calls"),
+    [
+        (
+            [_error(502, b"bad gateway") for _ in range(3)],
+            {"attempts": 3},
+            502,
+            "bad gateway",
+            None,
+            [0.5, 1.0],
+            3,
+        ),
+        ([_error(404, b"missing")], {"attempts": 3}, 404, "missing", None, [], 1),
+        (
+            [_error(429, Retry_After="3") for _ in range(3)],
+            {"attempts": 3},
+            429,
+            "",
+            3.0,
+            [3.0, 3.0],
+            3,
+        ),
+        ([_error(503), b"ok"], {"attempts": 3, "retry": False}, 503, "", None, [], 1),
+    ],
+)
+def test_failures(
+    outcomes: list[object],
+    kwargs: dict[str, Any],
+    code: int,
+    detail: str,
+    retry_after: float | None,
+    expected_sleeps: list[float],
+    calls: int,
+) -> None:
+    opener: Any = _ScriptedOpener(outcomes)
     sleeps: list[float] = []
 
     with pytest.raises(HTTPStatusError) as exc_info:
-        request_with_retry(opener, _request(), timeout=5.0, attempts=3, sleep=sleeps.append)
+        request_with_retry(opener, _request(), timeout=5.0, sleep=sleeps.append, **kwargs)
 
-    assert exc_info.value.code == 429
-    assert exc_info.value.retry_after == 3.0
-    assert sleeps == [3.0, 3.0]
+    assert exc_info.value.code == code
+    assert exc_info.value.detail == detail
+    assert exc_info.value.retry_after == retry_after
+    assert opener.calls == calls
+    assert sleeps == expected_sleeps
 
 
 @pytest.mark.parametrize(
@@ -174,25 +156,6 @@ def test_transient_transport_errors_retry_with_backoff(failure: BaseException) -
 
     assert opener.calls == 3
     assert sleeps == [0.5, 1.0]
-
-
-def test_retry_false_raises_immediately() -> None:
-    opener: Any = _ScriptedOpener([_error(503), b"ok"])
-    sleeps: list[float] = []
-
-    with pytest.raises(HTTPStatusError) as exc_info:
-        request_with_retry(
-            opener,
-            _request(),
-            timeout=5.0,
-            attempts=3,
-            retry=False,
-            sleep=sleeps.append,
-        )
-
-    assert exc_info.value.code == 503
-    assert opener.calls == 1
-    assert sleeps == []
 
 
 def test_only_get_and_patch_are_retryable_methods() -> None:

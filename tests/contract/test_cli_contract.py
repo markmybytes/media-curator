@@ -189,6 +189,27 @@ class FakeQBitClient:
         return list(self._torrents)
 
 
+def _torrent(
+    tmp_path: Path,
+    torrent_hash: str,
+    name: str,
+    *,
+    state: str = "uploading",
+    progress: float = 1.0,
+    completion_on: int = 1766361600,
+    size: int = 1024,
+) -> TorrentStatus:
+    return TorrentStatus(
+        hash=torrent_hash,
+        name=name,
+        state=state,
+        progress=progress,
+        completion_on=completion_on,
+        content_path=str(tmp_path / "downloads" / name),
+        size=size,
+    )
+
+
 def _mapping_series(tmp_path: Path, *, original_language: str | None = "zh") -> Path:
     episodes = [
         {"file": "Show - 01.mkv", "season": 1, "episode": 1, "title": "One"},
@@ -219,24 +240,8 @@ def _build_status(
         _page("page-2", status="Done", title="Other"),
     ]
     torrents = [
-        TorrentStatus(
-            hash="abc123",
-            name="Release",
-            state="uploading",
-            progress=1.0,
-            completion_on=1766361600,
-            content_path=str(tmp_path / "downloads" / "Release"),
-            size=2048,
-        ),
-        TorrentStatus(
-            hash="def456",
-            name="Spare",
-            state="downloading",
-            progress=0.5,
-            completion_on=0,
-            content_path=str(tmp_path / "downloads" / "Spare"),
-            size=1024,
-        ),
+        _torrent(tmp_path, "abc123", "Release", size=2048),
+        _torrent(tmp_path, "def456", "Spare", state="downloading", progress=0.5, completion_on=0),
     ]
     monkeypatch.setenv("MC_NOTION_TOKEN", "token")
     monkeypatch.setenv("MC_NOTION_DATA_SOURCE_ID", "data-source-1")
@@ -268,24 +273,8 @@ def _build_qbittorrent_list(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> tuple[int, dict[str, Any]]:
     torrents = [
-        TorrentStatus(
-            hash="abc123",
-            name="Release",
-            state="uploading",
-            progress=1.0,
-            completion_on=1766361600,
-            content_path=str(tmp_path / "downloads" / "Release"),
-            size=2048,
-        ),
-        TorrentStatus(
-            hash="def456",
-            name="Spare",
-            state="downloading",
-            progress=0.5,
-            completion_on=0,
-            content_path=str(tmp_path / "downloads" / "Spare"),
-            size=1024,
-        ),
+        _torrent(tmp_path, "abc123", "Release", size=2048),
+        _torrent(tmp_path, "def456", "Spare", state="downloading", progress=0.5, completion_on=0),
     ]
     monkeypatch.setattr(cli, "qbit_client", lambda: FakeQBitClient(torrents))
     return _run(["qbittorrent", "list"], capsys)
@@ -336,24 +325,8 @@ def _build_task_sync_dry_run(
         _page("page-2", status="Done", title="Other"),
     ]
     torrents = [
-        TorrentStatus(
-            hash="abc123",
-            name="Release",
-            state="uploading",
-            progress=1.0,
-            completion_on=1766361600,
-            content_path=str(tmp_path / "downloads" / "Release"),
-            size=2048,
-        ),
-        TorrentStatus(
-            hash="def456",
-            name="Other",
-            state="uploading",
-            progress=1.0,
-            completion_on=1766361600,
-            content_path=str(tmp_path / "downloads" / "Other"),
-            size=1024,
-        ),
+        _torrent(tmp_path, "abc123", "Release", size=2048),
+        _torrent(tmp_path, "def456", "Other"),
     ]
     monkeypatch.setenv("MC_NOTION_TOKEN", "token")
     monkeypatch.setenv("MC_NOTION_DATA_SOURCE_ID", "data-source-1")

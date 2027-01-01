@@ -46,6 +46,37 @@ def _status(**overrides: object) -> TorrentStatus:
     return TorrentStatus.from_dict(value)
 
 
+def _client(
+    monkeypatch: pytest.MonkeyPatch,
+    response: bytes | list[bytes | HTTPError] | HTTPError = b"[]",
+    **config: Any,
+) -> tuple[QBitClient, Mock]:
+    client = QBitClient(
+        QBitConfig("http://localhost:8080", api_key=config.pop("api_key", "qbt_test_key"), **config)
+    )
+    opener = Mock()
+    if isinstance(response, list):
+        opener.open.side_effect = [
+            _Response(item) if isinstance(item, bytes) else item for item in response
+        ]
+    elif isinstance(response, HTTPError):
+        opener.open.side_effect = response
+    else:
+        opener.open.return_value = _Response(response)
+    monkeypatch.setattr(client, "_opener", opener)
+    return client, opener
+
+
+def _http_error(code: int, body: bytes = b"denied") -> HTTPError:
+    return HTTPError(
+        "http://localhost:8080/api/v2/torrents/info",
+        code,
+        "error",
+        Message(),
+        io.BytesIO(body),
+    )
+
+
 def test_complete_uploading_torrent() -> None:
     assert _status().is_complete
 
@@ -87,11 +118,7 @@ def test_incomplete_torrent(overrides: dict[str, object]) -> None:
 
 
 def test_requests_use_bearer_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    client = QBitClient(QBitConfig("http://localhost:8080", api_key="qbt_test_key"))
-    opener = Mock()
-    opener.open.return_value = _Response(b"[]")
-    monkeypatch.setattr(client, "_opener", opener)
-
+    client, opener = _client(monkeypatch)
     client.torrents()
 
     request = opener.open.call_args.args[0]
@@ -104,11 +131,7 @@ def test_requests_use_bearer_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_requests_without_api_key_omit_authorization(
     api_key: str | None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    client = QBitClient(QBitConfig("http://localhost:8080", api_key=api_key))
-    opener = Mock()
-    opener.open.return_value = _Response(b"[]")
-    monkeypatch.setattr(client, "_opener", opener)
-
+    client, opener = _client(monkeypatch, api_key=api_key)
     client.torrents()
 
     request = opener.open.call_args.args[0]
@@ -122,10 +145,7 @@ def test_api_key_defaults_to_none() -> None:
 
 
 def test_torrents_non_json_response_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
-    client = QBitClient(QBitConfig("http://localhost:8080", api_key="qbt_test_key"))
-    opener = Mock()
-    opener.open.return_value = _Response(b"<html>proxy page</html>")
-    monkeypatch.setattr(client, "_opener", opener)
+    client, _ = _client(monkeypatch, b"<html>proxy page</html>")
 
     with pytest.raises(QBitError) as exc_info:
         client.torrents()
@@ -136,11 +156,7 @@ def test_torrents_non_json_response_is_reported(monkeypatch: pytest.MonkeyPatch)
 
 
 def test_export_torrent_writes_bytes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    client = QBitClient(QBitConfig("http://localhost:8080", api_key="qbt_test_key"))
-    opener = Mock()
-    opener.open.return_value = _Response(b"d4:infod4:name4:teste")
-    monkeypatch.setattr(client, "_opener", opener)
-
+    client, opener = _client(monkeypatch, b"d4:infod4:name4:teste")
     destination = tmp_path / "nested" / "dir" / "release.torrent"
     client.export_torrent("abc123", destination)
 
@@ -150,11 +166,7 @@ def test_export_torrent_writes_bytes(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
 
 def test_export_torrent_url_encodes_hash(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    client = QBitClient(QBitConfig("http://localhost:8080", api_key="qbt_test_key"))
-    opener = Mock()
-    opener.open.return_value = _Response(b"data")
-    monkeypatch.setattr(client, "_opener", opener)
-
+    client, opener = _client(monkeypatch, b"data")
     torrent_hash = "ab/cd&ef g"
     client.export_torrent(torrent_hash, tmp_path / "release.torrent")
 
@@ -166,29 +178,11 @@ def test_export_torrent_url_encodes_hash(tmp_path: Path, monkeypatch: pytest.Mon
 def test_export_torrent_rejects_empty_response(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    client = QBitClient(QBitConfig("http://localhost:8080", api_key="qbt_test_key"))
-    opener = Mock()
-    opener.open.return_value = _Response(b"")
-    monkeypatch.setattr(client, "_opener", opener)
-
+    client, _ = _client(monkeypatch, b"")
     destination = tmp_path / "release.torrent"
     with pytest.raises(QBitError, match="empty"):
         client.export_torrent("abc123", destination)
-
     assert not destination.exists()
-
-
-def test_config_auto_prefers_bearer() -> None:
-    assert QBitConfig("http://localhost:8080", api_key="key").app_auth == "bearer"
-
-
-def test_config_auto_prefers_cookie_over_none() -> None:
-    config = QBitConfig("http://localhost:8080", username="admin", password="pw")
-    assert config.app_auth == "cookie"
-
-
-def test_config_auto_without_credentials_is_none() -> None:
-    assert QBitConfig("http://localhost:8080").app_auth == "none"
 
 
 @pytest.mark.parametrize(
@@ -198,9 +192,12 @@ def test_config_auto_without_credentials_is_none() -> None:
         ({"app_auth": "cookie", "username": "admin", "password": "pw"}, "cookie"),
         ({"app_auth": "bearer", "api_key": "key"}, "bearer"),
         ({"app_auth": "auto", "api_key": "key"}, "bearer"),
+        ({"api_key": "key"}, "bearer"),
+        ({"username": "admin", "password": "pw"}, "cookie"),
+        ({}, "none"),
     ],
 )
-def test_config_explicit_modes(kwargs: dict[str, Any], expected: str) -> None:
+def test_config_auth_modes(kwargs: dict[str, Any], expected: str) -> None:
     assert QBitConfig("http://localhost:8080", **kwargs).app_auth == expected
 
 
@@ -260,27 +257,20 @@ def test_config_allows_proxy_basic_with_cookie() -> None:
     assert config.app_auth == "cookie"
 
 
-def test_headers_without_auth_carry_only_referer_and_origin() -> None:
-    client = QBitClient(QBitConfig("http://localhost:8080"))
-    assert client._headers() == {
-        "Referer": "http://localhost:8080/",
-        "Origin": "http://localhost:8080",
-    }
+def test_headers_variants() -> None:
+    bare = QBitClient(QBitConfig("http://localhost:8080"))._headers()
+    assert bare == {"Referer": "http://localhost:8080/", "Origin": "http://localhost:8080"}
 
+    bearer = QBitClient(QBitConfig("http://localhost:8080", api_key="key"))._headers()
+    assert bearer["Authorization"] == "Bearer key"
 
-def test_headers_bearer() -> None:
-    client = QBitClient(QBitConfig("http://localhost:8080", api_key="key"))
-    assert client._headers()["Authorization"] == "Bearer key"
+    basic = "Basic " + base64.b64encode(b"edge:pw").decode("ascii")
+    proxy = QBitClient(
+        QBitConfig("http://localhost:8080", proxy_user="edge", proxy_password="pw")
+    )._headers()
+    assert proxy["Authorization"] == basic
 
-
-def test_headers_proxy_basic() -> None:
-    client = QBitClient(QBitConfig("http://localhost:8080", proxy_user="edge", proxy_password="pw"))
-    expected = "Basic " + base64.b64encode(b"edge:pw").decode("ascii")
-    assert client._headers()["Authorization"] == expected
-
-
-def test_headers_proxy_cookie_never_sends_two_schemes() -> None:
-    client = QBitClient(
+    cookie = QBitClient(
         QBitConfig(
             "http://localhost:8080",
             proxy_user="edge",
@@ -288,11 +278,10 @@ def test_headers_proxy_cookie_never_sends_two_schemes() -> None:
             username="admin",
             password="s3cret",
         )
-    )
-    headers = client._headers("application/x-www-form-urlencoded")
-    assert headers["Authorization"].startswith("Basic ")
-    assert "Bearer" not in headers["Authorization"]
-    assert headers["Content-Type"] == "application/x-www-form-urlencoded"
+    )._headers("application/x-www-form-urlencoded")
+    assert cookie["Authorization"] == basic
+    assert "Bearer" not in cookie["Authorization"]
+    assert cookie["Content-Type"] == "application/x-www-form-urlencoded"
 
 
 @contextlib.contextmanager
@@ -394,37 +383,20 @@ def test_login_failure_is_reported() -> None:
 
 
 def test_bearer_client_never_calls_login(monkeypatch: pytest.MonkeyPatch) -> None:
-    client = QBitClient(QBitConfig("http://localhost:8080", api_key="key"))
-    opener = Mock()
-    opener.open.return_value = _Response(b"[]")
-    monkeypatch.setattr(client, "_opener", opener)
-
+    client, opener = _client(monkeypatch)
     client.torrents()
 
     request = opener.open.call_args.args[0]
     assert request.full_url.endswith("/api/v2/torrents/info")
-    assert request.get_header("Authorization") == "Bearer key"
-
-
-def _http_error(code: int, body: bytes = b"denied") -> HTTPError:
-    headers = Message()
-    return HTTPError(
-        "http://localhost:8080/api/v2/torrents/info",
-        code,
-        "error",
-        headers,
-        io.BytesIO(body),
-    )
+    assert request.get_header("Authorization") == "Bearer qbt_test_key"
 
 
 def test_torrent_files_returns_per_file_fields(monkeypatch: pytest.MonkeyPatch) -> None:
-    client = QBitClient(QBitConfig("http://localhost:8080", api_key="qbt_test_key"))
-    opener = Mock()
-    opener.open.return_value = _Response(
+    client, opener = _client(
+        monkeypatch,
         b'[{"index":0,"path":"Show/E01.mkv","size":100,"priority":1,"progress":1},'
-        b'{"index":1,"name":"Show/E02.mkv","size":200,"priority":0}]'
+        b'{"index":1,"name":"Show/E02.mkv","size":200,"priority":0}]',
     )
-    monkeypatch.setattr(client, "_opener", opener)
 
     files = client.torrent_files("abc123")
 
@@ -438,11 +410,7 @@ def test_torrent_files_returns_per_file_fields(monkeypatch: pytest.MonkeyPatch) 
 
 
 def test_torrent_files_rejects_non_list(monkeypatch: pytest.MonkeyPatch) -> None:
-    client = QBitClient(QBitConfig("http://localhost:8080", api_key="qbt_test_key"))
-    opener = Mock()
-    opener.open.return_value = _Response(b'{"nope":true}')
-    monkeypatch.setattr(client, "_opener", opener)
-
+    client, _ = _client(monkeypatch, b'{"nope":true}')
     with pytest.raises(QBitError, match="invalid file list"):
         client.torrent_files("abc123")
 
@@ -457,34 +425,26 @@ def test_selected_summary_counts_priority_zero_as_unselected() -> None:
     assert selected_summary(files) == {"selected": 2, "total": 3}
 
 
-def test_cookie_401_relogins_once_then_succeeds(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    client = QBitClient(QBitConfig("http://localhost:8080", username="admin", password="pw"))
-    opener = Mock()
-    opener.open.side_effect = [
-        _Response(b"Ok."),
-        _http_error(401),
-        _Response(b"Ok."),
-        _Response(b"[]"),
-    ]
-    monkeypatch.setattr(client, "_opener", opener)
-
+def test_cookie_401_relogins_once_then_succeeds(monkeypatch: pytest.MonkeyPatch) -> None:
+    client, opener = _client(
+        monkeypatch,
+        [b"Ok.", _http_error(401), b"Ok.", b"[]"],
+        api_key=None,
+        username="admin",
+        password="pw",
+    )
     assert client.torrents() == []
     assert opener.open.call_count == 4
 
 
 def test_cookie_401_relogins_only_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    client = QBitClient(QBitConfig("http://localhost:8080", username="admin", password="pw"))
-    opener = Mock()
-    opener.open.side_effect = [
-        _Response(b"Ok."),
-        _http_error(401),
-        _Response(b"Ok."),
-        _http_error(401),
-    ]
-    monkeypatch.setattr(client, "_opener", opener)
-
+    client, opener = _client(
+        monkeypatch,
+        [b"Ok.", _http_error(401), b"Ok.", _http_error(401)],
+        api_key=None,
+        username="admin",
+        password="pw",
+    )
     with pytest.raises(QBitError, match="HTTP 401") as exc_info:
         client.torrents()
 
@@ -518,11 +478,10 @@ def test_bearer_or_none_401_403_is_immediate_error(
 def test_cookie_relogin_failure_surfaces_as_qbit_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    client = QBitClient(QBitConfig("http://localhost:8080", username="admin", password="pw"))
+    client, _ = _client(
+        monkeypatch, _http_error(401), api_key=None, username="admin", password="pw"
+    )
     client._logged_in = True
-    opener = Mock()
-    opener.open.side_effect = [_http_error(401)]
-    monkeypatch.setattr(client, "_opener", opener)
 
     def _fail_login() -> None:
         raise HTTPStatusError(500, "login broken")
@@ -536,10 +495,7 @@ def test_cookie_relogin_failure_surfaces_as_qbit_error(
 
 
 def test_get_5xx_is_retried(monkeypatch: pytest.MonkeyPatch) -> None:
-    client = QBitClient(QBitConfig("http://localhost:8080", api_key="key"))
-    opener = Mock()
-    opener.open.side_effect = [_http_error(503, b"busy"), _Response(b"[]")]
-    monkeypatch.setattr(client, "_opener", opener)
+    client, opener = _client(monkeypatch, [_http_error(503, b"busy"), b"[]"], api_key="key")
     sleeps: list[float] = []
     monkeypatch.setattr("media_curator.services.time.sleep", sleeps.append)
 

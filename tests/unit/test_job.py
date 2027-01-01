@@ -1,6 +1,7 @@
 """Unit tests for job state helpers."""
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -475,46 +476,37 @@ def test_flat_job_path_helpers(tmp_path: Path) -> None:
 class TestHostGuard:
     """Host race guard on job mutations."""
 
-    def test_same_host_passes(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        from datetime import UTC, datetime
-
-        path = tmp_path / "job.json"
-        job.save(path, _state(last_host="box-a", last_op_ts="2026-12-30T10:00:00+00:00"))
-        monkeypatch.setattr(job, "_hostname", lambda: "box-a")
-        monkeypatch.setattr(job, "_now", lambda: datetime(2026, 12, 30, 10, 5, tzinfo=UTC))
-
-        assert job.guard_host(path)["last_host"] == "box-a"
-
-    def test_other_host_within_window_rejected(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    @pytest.mark.parametrize(
+        ("last_host", "host", "minute", "reject"),
+        [
+            ("box-a", "box-a", 5, False),
+            ("box-a", "box-b", 10, True),
+            ("box-a", "box-b", 31, False),
+            (None, "box-a", 5, False),
+        ],
+    )
+    def test_host_guard(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        last_host: str | None,
+        host: str,
+        minute: int,
+        reject: bool,
     ) -> None:
-        from datetime import UTC, datetime
-
         path = tmp_path / "job.json"
-        job.save(path, _state(last_host="box-a", last_op_ts="2026-12-30T10:00:00+00:00"))
-        monkeypatch.setattr(job, "_hostname", lambda: "box-b")
-        monkeypatch.setattr(job, "_now", lambda: datetime(2026, 12, 30, 10, 10, tzinfo=UTC))
+        fields = {"last_host": last_host, "last_op_ts": "2026-12-30T10:00:00+00:00"}
+        job.save(path, _state(**(fields if last_host else {})))
+        monkeypatch.setattr(job, "_hostname", lambda: host)
+        monkeypatch.setattr(job, "_now", lambda: datetime(2026, 12, 30, 10, minute, tzinfo=UTC))
 
+        if not reject:
+            state = job.guard_host(path)
+            assert state["job_id"] == "frieren-s01"
+            assert state.get("last_host") == last_host
+            return
         with pytest.raises(ValueError, match="box-a") as exc_info:
             job.guard_host(path)
-
         message = str(exc_info.value)
         assert "box-b" in message
         assert "2026-12-30T10:00:00+00:00" in message
-
-    def test_other_host_after_window_passes(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        from datetime import UTC, datetime
-
-        path = tmp_path / "job.json"
-        job.save(path, _state(last_host="box-a", last_op_ts="2026-12-30T10:00:00+00:00"))
-        monkeypatch.setattr(job, "_hostname", lambda: "box-b")
-        monkeypatch.setattr(job, "_now", lambda: datetime(2026, 12, 30, 10, 31, tzinfo=UTC))
-
-        assert job.guard_host(path)["last_host"] == "box-a"
-
-    def test_missing_host_fields_pass(self, tmp_path: Path) -> None:
-        path = tmp_path / "job.json"
-        job.save(path, _state())
-        assert job.guard_host(path)["job_id"] == "frieren-s01"
