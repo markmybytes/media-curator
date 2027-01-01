@@ -382,6 +382,7 @@ Series folder/
    └─ <original video basename>.nfo
 ```
 
+- Series folder name is the safe series title only: reserved characters replaced with `_`, surrounding spaces and dots stripped. Year and TMDB suffixes belong to the scraper (tinyMediaManager), not this CLI.
 - Preserve video filenames.
 - Use zero-padded `Season NN`.
 - Use `Season 00` for specials.

@@ -527,13 +527,8 @@ def _safe_component(value: str) -> str:
 
 
 def series_directory_name(series: SeriesIdentity) -> str:
-    """Build the canonical series directory name."""
-    title = _safe_component(series.title)
-    if series.year is not None:
-        title = f"{title} ({series.year})"
-    if series.tmdb_id is not None:
-        title = f"{title} [tmdbid-{series.tmdb_id}]"
-    return title
+    """Return the canonical series directory name: the safe series title."""
+    return _safe_component(series.title)
 
 
 def _unmapped_video_errors(source_root: Path, episode_map: EpisodeMap) -> list[str]:

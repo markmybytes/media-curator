@@ -69,7 +69,7 @@ def test_place_staged_subtitles_dry_run_and_apply(tmp_path: Path) -> None:
 
     result = place_staged_subtitles(staging, candidate, _mapping(), dry_run=True)
 
-    dest = candidate / "Show (2026) [tmdbid-123]" / "Season 01" / "Show - 01.zh-hant.srt"
+    dest = candidate / "Show" / "Season 01" / "Show - 01.zh-hant.srt"
     assert result.placed == [(staging / "Show - 01.cht.srt", dest)]
     assert result.skipped == [staging / "Show - 01.zh-hant.srt"]
     assert result.subtitle_collisions == [

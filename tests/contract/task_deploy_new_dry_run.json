@@ -1,5 +1,5 @@
 {
-  "destination": "<PATH>/library/Show (2026) [tmdbid-123]",
+  "destination": "<PATH>/library/Show",
   "errors": [],
   "job": "<PATH>/job.json"
 }

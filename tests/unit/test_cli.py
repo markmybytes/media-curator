@@ -450,7 +450,7 @@ def test_task_organize_series_apply_updates_job(
     )
     payload = json.loads(capsys.readouterr().out)
     assert payload["errors"] == []
-    series_dir = library / "Show (2026) [tmdbid-123]"
+    series_dir = library / "Show"
     assert (series_dir / "Season 01" / "Show - 01.mkv").is_file()
     assert (series_dir / "Season 01" / "Show - 01.nfo").is_file()
     state = _state(job_path)

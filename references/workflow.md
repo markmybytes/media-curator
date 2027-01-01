@@ -299,8 +299,10 @@ media-curator task deploy new --candidate-root <item> \
   library (`<organize_output_root>/<series dir>` or
   `<movie_output_root>/<movie folder>`), and deploy new promotes it.
 - `destination_root` is the final library path and must not exist.
-- The new library folder name is the agent's proposal. The user approves it in
-  the deploy dry-run.
+- For series, the candidate folder is the safe series title; year/TMDB suffixes
+  belong to the scraper (tinyMediaManager), not this CLI. The movie folder name
+  is the agent's proposal. The user approves the destination in the deploy
+  dry-run.
 
 ### Deploy replace
 

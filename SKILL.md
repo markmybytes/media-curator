@@ -280,7 +280,9 @@ Command facts the help does not carry:
    it — the batch continues.
 3. **Gate (one approval per batch).** Present Shape 2: the per-release
    table (match pair, episode ranges, junk count, subs flag, new folder
-    name, action). Add the exceptions table and the rows to create.
+   name, action). The series folder is the series title; year/TMDB suffixes
+   belong to the scraper, not this CLI. Add the exceptions table and the rows
+   to create.
    Multi-season single torrents split per season here: one item per
    season folder, one bind per season row (`Season` rows share the show's
    TMDB id). `Release Year` is

@@ -172,7 +172,7 @@ def test_organize_mapped_series_apply_places_video_nfo_subtitles_extras(
     assert not (library / series_directory_name(episode_map.series)).exists()
 
     result = organize_mapped_series(staging, library, episode_map)
-    series_dir = library / "Show (2026) [tmdbid-123]"
+    series_dir = library / "Show"
     assert result.errors == []
     assert (series_dir / "Season 01" / "Show - 01.mkv").read_bytes() == b"video"
     assert (series_dir / "Season 01" / "Show - 01.nfo").is_file()
@@ -216,7 +216,7 @@ def test_organize_series_repairs_already_placed_episode(tmp_path: Path) -> None:
     staging = tmp_path / "staging"
     staging.mkdir()
     library = tmp_path / "library"
-    existing = library / "Show (2026) [tmdbid-123]" / "Season 01"
+    existing = library / "Show" / "Season 01"
     existing.mkdir(parents=True)
     (existing / "Show - 01.mkv").write_bytes(b"video")
 
@@ -267,7 +267,7 @@ def test_organize_movie_folder_name_and_ambiguity_errors(tmp_path: Path) -> None
 
 
 def test_verify_mapped_library_checks_nfo_numbers(tmp_path: Path) -> None:
-    candidate = tmp_path / "Show (2026) [tmdbid-123]"
+    candidate = tmp_path / "Show"
     season = candidate / "Season 01"
     season.mkdir(parents=True)
     (season / "Show - 01.mkv").write_bytes(b"video")

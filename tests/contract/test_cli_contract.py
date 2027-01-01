@@ -463,7 +463,7 @@ def _build_task_organize_series_dry_run(
     (staging / "Show - 02.zh-hant.srt").write_bytes(b"subtitle3")
     (staging / "poster.jpg").write_bytes(b"art")
     library = tmp_path / "library"
-    existing = library / "Show (2026) [tmdbid-123]" / "Season 01"
+    existing = library / "Show" / "Season 01"
     existing.mkdir(parents=True)
     (existing / "Show - 02.mkv").write_bytes(b"video2")
     mapping = _mapping_series(tmp_path)
@@ -617,7 +617,7 @@ def _build_task_deploy_new_dry_run(
     candidate = tmp_path / "candidate"
     candidate.mkdir()
     (candidate / "Show - 01.mkv").write_bytes(b"video")
-    destination = tmp_path / "library" / "Show (2026) [tmdbid-123]"
+    destination = tmp_path / "library" / "Show"
     job = _job_file(tmp_path, stage="verify", verify_status="passed")
     return _run(
         [
