@@ -139,7 +139,8 @@ active queue (stage is not `done`), and `mismatches` is the join report.
 - `torrent`: `complete` and `incomplete` counts. Both keys are always present.
 - `jobs`: loaded jobs per stage, all stages included.
 - `unmatched`: `notion` and `torrent` counts.
-- `stale`: done jobs whose job file is older than 30 days.
+- `prunable`: done jobs whose job file is older than 30 days (candidates
+  for `task prune`).
 
 `--limit N` (default 10) caps only `jobs` and `mismatches`. `count` stays
 complete. `--job <job.json>` returns that job's complete record with history

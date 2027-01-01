@@ -394,7 +394,7 @@ def test_status_limit_counts_and_job_summaries(
         "torrent": {"complete": 0, "incomplete": 0},
         "jobs": {"organize": 2, "done": 2},
         "unmatched": {"notion": 0, "torrent": 0},
-        "stale": 1,
+        "prunable": 1,
     }
     assert payload["jobs"] == [
         {

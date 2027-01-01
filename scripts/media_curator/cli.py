@@ -525,7 +525,7 @@ def _run_status(args: argparse.Namespace) -> int:
         "torrent": {"complete": complete, "incomplete": len(torrents) - complete},
         "jobs": _value_counts(jobs, "stage"),
         "unmatched": {"notion": len(unmatched_notion), "torrent": len(unmatched_torrents)},
-        "stale": _stale_done_jobs(runtime_root, args.job),
+        "prunable": _stale_done_jobs(runtime_root, args.job),
     }
     if args.job is not None:
         job_rows = list(jobs)
@@ -1144,7 +1144,7 @@ preflight|Check host runtime setup (read-only); Output:
 +{state, message, config, capabilities, errors[]}|_run_preflight|
 +"root~override runtime root path" "live~ping Notion and qBittorrent live"
 status|Show job and source status; Output: count{} (notion status histogram,
-+torrent complete/incomplete, jobs per stage, unmatched, stale), jobs[], mismatches[],
++torrent complete/incomplete, jobs per stage, unmatched, prunable), jobs[], mismatches[],
 +warnings[], errors[]; --job reads one complete job record|_run_status|
 +"job~read status for one job file" "root~override runtime root path"
 +"--stage~filter jobs by stage" "--notion-status~filter Notion rows by status"
@@ -1193,7 +1193,7 @@ task|Curation task steps
   note|Append a dated note to a job; Output: {appended, notes[], errors[]}|_run_note|
 +"--job!~job id" "text...~note text" "root~override runtime root path"
 +"dry~plan only, write nothing"
-  prune|Delete stale done job files the Notion row confirms Done; Output:
+  prune|Delete done job files the Notion row confirms Done and 30 days idle; Output:
 +{pruned[], kept[], errors[]}|_run_prune|
 +"root~override runtime root path" "dry~plan only, delete nothing"
   sync|Sync Notion status from jobs; Output:

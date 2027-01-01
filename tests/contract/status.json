@@ -15,7 +15,7 @@
       "notion": 1,
       "torrent": 1
     },
-    "stale": 0
+    "prunable": 0
   },
   "jobs": [
     {
