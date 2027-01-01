@@ -445,7 +445,7 @@ def test_cookie_401_relogins_only_once(monkeypatch: pytest.MonkeyPatch) -> None:
         username="admin",
         password="pw",
     )
-    with pytest.raises(QBitError, match="HTTP 401") as exc_info:
+    with pytest.raises(QBitError, match=r"HTTP 401.*check MC_QBIT_\* credentials") as exc_info:
         client.torrents()
 
     assert exc_info.value.code == 401

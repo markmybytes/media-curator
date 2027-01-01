@@ -171,8 +171,9 @@ class NotionClient:
             suffix = ""
             if exc.retry_after is not None:
                 suffix = f"; retry after {_seconds_text(exc.retry_after)}s"
+            auth_hint = "" if exc.code not in (401, 403) else "; check MC_NOTION_TOKEN"
             raise NotionError(
-                f"Notion HTTP {exc.code}{suffix}: {exc.detail}",
+                f"Notion HTTP {exc.code}{suffix}: {exc.detail}{auth_hint}",
                 code=exc.code,
                 detail=exc.detail,
             ) from exc
@@ -520,8 +521,9 @@ class QBitClient:
                     self._logged_in = False
                     self._login_checked()
                     continue
+                auth_hint = "" if exc.code not in (401, 403) else "; check MC_QBIT_* credentials"
                 raise QBitError(
-                    f"qBittorrent HTTP {exc.code}: {exc.detail}",
+                    f"qBittorrent HTTP {exc.code}: {exc.detail}{auth_hint}",
                     code=exc.code,
                     detail=exc.detail,
                 ) from exc

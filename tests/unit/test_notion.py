@@ -208,6 +208,13 @@ def test_404_is_not_retried(monkeypatch: pytest.MonkeyPatch) -> None:
     assert sleeps == []
 
 
+def test_401_names_the_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    client, opener = _client(monkeypatch, side_effect=[_http_error_notion(401, b"unauthorized")])
+    with pytest.raises(NotionError, match=r"HTTP 401.*check MC_NOTION_TOKEN"):
+        client.get_page("page-1")
+    assert opener.open.call_count == 1
+
+
 def test_429_honors_retry_after_and_retries(monkeypatch: pytest.MonkeyPatch) -> None:
     client, _ = _client(
         monkeypatch,
