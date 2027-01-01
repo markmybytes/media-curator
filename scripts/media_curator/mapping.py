@@ -81,8 +81,8 @@ def _optional_language(value: object, field: str) -> str | None:
     return value
 
 
-def _relative_file(value: object) -> str:
-    file_name = _nonempty_string(value, "episode.file")
+def _relative_file(value: object, field: str) -> str:
+    file_name = _nonempty_string(value, field)
     path = Path(file_name)
     if (
         file_name.startswith(("/", "\\"))
@@ -91,7 +91,7 @@ def _relative_file(value: object) -> str:
         or "\\" in file_name
         or "\x00" in file_name
     ):
-        raise MappingError("episode.file must be a safe relative path")
+        raise MappingError(f"{field} must be a safe relative path: {file_name!r}")
     return file_name
 
 
@@ -122,7 +122,7 @@ def _episode_from_dict(value: object, index: int) -> EpisodeMapping:
     if episode_end is not None and episode_end < episode:
         raise MappingError(f"episodes[{index}].episode_end must be >= episode")
     return EpisodeMapping(
-        file=_relative_file(value.get("file")),
+        file=_relative_file(value.get("file"), f"episodes[{index}].file"),
         season=_nonnegative_int(value.get("season"), f"episodes[{index}].season"),
         episode=episode,
         title=_nonempty_string(value.get("title"), f"episodes[{index}].title"),

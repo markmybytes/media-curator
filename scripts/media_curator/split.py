@@ -83,7 +83,7 @@ def _relative_path(value: object, field_name: str) -> str:
         or "\x00" in value
         or (len(value) >= 2 and value[1] == ":")
     ):
-        raise SplitPlanError(f"{field_name} must be a safe relative path")
+        raise SplitPlanError(f"{field_name} must be a safe relative path: {value!r}")
     return value
 
 

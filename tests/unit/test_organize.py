@@ -258,7 +258,7 @@ def test_organize_movie_folder_name_and_ambiguity_errors(tmp_path: Path) -> None
     (staging / "two.mkv").write_bytes(b"2")
 
     bad = organize_movie(staging, tmp_path / "library", "../bad")
-    assert bad.errors == ["Invalid movie folder name: '../bad'"]
+    assert bad.errors == ["Invalid folder name: '../bad'"]
 
     ambiguous = organize_movie(staging, tmp_path / "library", "Movie")
     assert ambiguous.errors
@@ -313,7 +313,7 @@ def test_verify_movie_states(tmp_path: Path) -> None:
     assert count.errors == ["Expected exactly one movie video, found 2"]
 
     invalid = verify_movie(library, "bad/name")
-    assert invalid.errors == ["Invalid movie folder name: 'bad/name'"]
+    assert invalid.errors == ["Invalid folder name: 'bad/name'"]
 
 
 def test_partial_staging_errors_lists_part_files(tmp_path: Path) -> None:

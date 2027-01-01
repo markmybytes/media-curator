@@ -399,7 +399,7 @@ def _run_notion_row_create(args: argparse.Namespace) -> int:
 def _run_diff(args: argparse.Namespace) -> int:
     for root in (args.a_root, args.b_root):
         if not root.is_dir():
-            raise NotADirectoryError(root)
+            raise NotADirectoryError(f"not an existing directory: {root}")
     output.emit(diff_trees(args.a_root, args.b_root))
     return 0
 
@@ -644,7 +644,7 @@ def _validate_bind_args(args: argparse.Namespace) -> None:
     )
     for flag, value in values:
         if value is not None and "=" in str(value):
-            raise ValueError(f"{flag} must be a plain path for task bind (got {value!r})")
+            raise ValueError(f"{flag} must not contain '=' for task bind (got {value!r})")
     if not str(args.library_root).strip():
         raise ValueError("library_root must not be empty")
     if not Path(args.library_root).expanduser().is_dir():
@@ -805,7 +805,7 @@ def _run_deploy_finalize(args: argparse.Namespace) -> int:
 def _run_inventory(args: argparse.Namespace) -> int:
     root = args.path.resolve()
     if not root.is_dir():
-        raise NotADirectoryError(root)
+        raise NotADirectoryError(f"not an existing directory: {root}")
     files: list[dict[str, object]] = []
     for path in sorted(root.rglob("*")):
         if not path.is_file() or path.is_symlink():
@@ -992,19 +992,19 @@ task|Curation task steps
 +--force:flag
   split|Split a multi-item staging root|_run_split|staging_root:path --plan:path!
 +--copy:flag dry
-  organize|Place a release into a library
+  organize|Build a candidate release layout
     series|Place mapped episodes|_run_organize|staging_root:path organize_root:path
 +mapping! job! dry --force-nfo:flag --no-nfo:flag --transfer:enum(move,copy)=move
     movie|Place one movie release|_run_organize_movie|staging_root:path candidate_root:path
 +--folder-name! job! --main-video dry
   subtitles|Place staged subtitle sidecars
-    series|Place staged subtitle sidecars|_run_subtitles|staging_root:path
+    series|Place staged series subtitle sidecars|_run_subtitles|staging_root:path
 +candidate_root:path mapping! job! dry
     movie|Place staged movie subtitle sidecars|_run_subtitles_movie|staging_root:path
 +candidate_root:path --folder-name! job! dry
     resolve|Apply a subtitle rename plan under staging|_run_subtitles_resolve|staging_root:path
 +--plan:path! dry
-  verify|Verify library contents
+  verify|Verify candidate contents
     series|Verify mapped paths and NFO contents|_run_verify|candidate_root:path mapping! job!
     movie|Verify one organized movie|_run_verify_movie|candidate_root:path
 +--folder-name! job!
@@ -1071,7 +1071,9 @@ def main(argv: CLIArgs = None) -> int:
         try:
             _load_share_env(runtime_root)
         except (OSError, UnicodeDecodeError) as exc:
-            output.emit({"errors": [f"Failed to read .env: {exc}"]})
+            assert runtime_root is not None  # _load_share_env is a no-op without a root
+            share_env = Path(runtime_root) / ".media-curator" / ".env"
+            output.emit({"errors": [f"cannot read share env {share_env}: {exc}"]})
             return 1
     if handler is None:
         parser.print_help()

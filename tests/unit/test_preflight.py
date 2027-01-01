@@ -72,6 +72,7 @@ def test_no_runtime_root_payload(tmp_path: Path) -> None:
     }
     assert payload["errors"] == []
     assert "share env" in payload["message"]
+    assert "--qbit-root <path> --qbit-mount <path>" in payload["message"]
 
 
 def test_corrupt_config_error_surfaces(tmp_path: Path) -> None:
@@ -128,6 +129,7 @@ def test_needs_init_and_needs_context(tmp_path: Path) -> None:
     assert payload["state"] == "needs_context"
     assert payload["top_level_dirs"] == ["Alpha", "zeta"]
     assert payload["context"]["filled"] is False
+    assert "context init --file" in payload["message"]
 
 
 def test_ready_payload_and_missing_items(tmp_path: Path) -> None:

@@ -208,7 +208,7 @@ def write_episode_nfo(
 ) -> Literal["created", "updated", "skipped"]:
     """Write one episode NFO and report the action taken."""
     if not video.is_file():
-        raise FileNotFoundError(video)
+        raise FileNotFoundError(f"video not found: {video}")
     nfo_path = video.with_suffix(".nfo")
     exists = nfo_path.exists()
     if exists and not force:
@@ -268,7 +268,7 @@ def folder_name_error(folder_name: str) -> str | None:
     invalid = invalid or folder_name.split(".")[0].upper() in _DEVICE_NAMES
     invalid = invalid or "\x00" in folder_name
     invalid = invalid or any(c in _RESERVED_CHARS or c in _SEPARATORS for c in folder_name)
-    return f"Invalid movie folder name: {folder_name!r}" if invalid else None
+    return f"Invalid folder name: {folder_name!r}" if invalid else None
 
 
 def _files(root: Path) -> list[Path]:
@@ -522,7 +522,7 @@ class _PlacedEpisode:
 def _safe_component(value: str) -> str:
     cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", value).strip(" .")
     if not cleaned:
-        raise ValueError("series title produces an empty path component")
+        raise ValueError(f"series.title {value!r} produces an empty path component")
     return cleaned
 
 
@@ -556,7 +556,7 @@ def _validate_video(source: Path) -> None:
     role = classify_extension(source).role
     unknown = role is MediaRole.UNKNOWN and probe_role(source) is not MediaRole.VIDEO
     if unknown or (role is not MediaRole.UNKNOWN and role is not MediaRole.VIDEO):
-        raise ValueError(f"mapped file is not a video: {source.name}")
+        raise ValueError(f"Mapped file is not a video: {source.name}")
 
 
 def _plan_episodes(
@@ -831,8 +831,12 @@ def verify_mapped_library(candidate_root: Path, episode_map: EpisodeMap) -> Veri
             errors.append(end_error)
         if episode.tmdb_episode_id is not None:
             unique_id = root.find("uniqueid[@type='tmdb']")
-            if unique_id is None or unique_id.text != str(episode.tmdb_episode_id):
-                errors.append(f"NFO mismatch {nfo}: tmdb episode id")
+            expected_id = str(episode.tmdb_episode_id)
+            found_id = unique_id.text if unique_id is not None else None
+            if found_id != expected_id:
+                errors.append(
+                    f"NFO mismatch {nfo}: tmdb episode id {found_id!r}, expected {expected_id!r}"
+                )
     return VerificationResult(checked=checked, errors=errors)
 
 

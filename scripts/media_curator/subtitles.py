@@ -524,7 +524,7 @@ def apply_subtitle_renames(
             errors.append(f"{label}.to is unchanged: {to_value!r}")
             continue
         if (language_error := _language_position_error(to_value)) is not None:
-            errors.append(f"{label}.{language_error}")
+            errors.append(f"{label}.to: {language_error}")
             continue
 
         target_key = (source.parent, to_value.casefold())

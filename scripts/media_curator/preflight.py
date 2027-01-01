@@ -17,12 +17,13 @@ from media_curator.services import (
 )
 
 _NO_RUNTIME_ROOT_MESSAGE = (
-    "runtime_root is not set in config.json on this host. Ask the user: set up a new runtime "
-    "data root, or use an existing one. Recommended default: place .media-curator/ under the "
-    "library root (the media share root), e.g. <library root>/.media-curator/. Then ask "
-    "for the share root path as this host mounts it. Then run: "
-    "init --runtime-root <path>. Never guess the path. Point the user at the share env file "
-    "and line; the user types each secret there."
+    "runtime_root is not set in config.json on this host. Ask the user three path facts in one "
+    "turn: this host's share-root mount (new or existing runtime root), the qBit-side download "
+    "root (e.g. /downloads), and this host's mount of it. Recommended default: place "
+    ".media-curator/ under the library root (the media share root), e.g. "
+    "<library root>/.media-curator/. Then run: init --runtime-root <path> --qbit-root <path> "
+    "--qbit-mount <path>. Never guess a path. Point the user at the share env file and line; "
+    "the user types each secret there."
 )
 _RUNTIME_ROOT_MISSING_MESSAGE = (
     "runtime_root={path} (from {source}) is not an existing directory on this host. "
@@ -39,7 +40,7 @@ _NEEDS_CONTEXT_MESSAGE = (
     "CONTEXT.md at {context_file} is missing or still has the STATUS: template line. "
     "Ask the user about any names to add under Ignored and any notes to add under Notes; "
     "remove the STATUS: template line only after the user approves. "
-    "Missing file: run init --runtime-root {path} first. Start no task before this is done."
+    "Missing file: run context init --file {context_file} first. Start no task before this is done."
 )
 _READY_MESSAGE = (
     "Host is ready. Report the observed state and suggest one next step. Write nothing "
@@ -221,9 +222,7 @@ def run_preflight(*, runtime_root_flag: Path | None = None, live: bool = False) 
         return {
             "state": "needs_context",
             "message": _with_setup_block(
-                _NEEDS_CONTEXT_MESSAGE.format(
-                    context_file=config.normalize_path(context_file), path=runtime_root
-                ),
+                _NEEDS_CONTEXT_MESSAGE.format(context_file=config.normalize_path(context_file)),
                 missing,
             ),
             "runtime_root": runtime_root,
