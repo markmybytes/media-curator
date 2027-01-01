@@ -7,9 +7,9 @@
       "progress": 1.0,
       "completion_on": 1766361600,
       "content_path": "<PATH>/downloads/Release",
-      "save_path": "",
       "size": 2048,
-      "complete": true
+      "complete": true,
+      "save_path": ""
     },
     {
       "hash": "def456",
@@ -18,9 +18,9 @@
       "progress": 0.5,
       "completion_on": 0,
       "content_path": "<PATH>/downloads/Spare",
-      "save_path": "",
       "size": 1024,
-      "complete": false
+      "complete": false,
+      "save_path": ""
     }
   ],
   "counts": {

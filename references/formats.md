@@ -131,16 +131,24 @@ complete.
 
 ### List limits
 
-`status`, `qbittorrent list`, and `notion list` accept `--limit N`. `limited: true`
-means the returned list was capped and the enumeration is incomplete. `counts`
-carries the uncapped totals where emitted: `status` emits
-`{notion_rows, torrents, jobs, unmatched_notion, unmatched_torrents}` and
-`qbittorrent list` emits `{torrents, complete}`. Before decisions, re-run without
-`--limit` or narrow with filters (`--source`, `--stage`, `--notion-status`,
-`--qbit-state`, `--complete`, `--hash`) until `limited` is false. Dry-run plans
-and `inventory` stay complete by default. `status` job rows are summaries
-(`{id, stage, verify_status, torrent, title, notion_page}`); `--full` includes
-the complete job records and history.
+`status` is summary-first. `count` is the complete picture, `jobs` is the
+active queue (stage is not `done`), and `mismatches` is the join report.
+`count` carries these distributions:
+
+- `notion`: rows per Status literal value.
+- `torrent`: `complete` and `incomplete` counts. Both keys are always present.
+- `jobs`: loaded jobs per stage, all stages included.
+- `unmatched`: `notion` and `torrent` counts.
+- `stale`: done jobs whose job file is older than 30 days.
+
+`--limit N` (default 10) caps only `jobs` and `mismatches`. `count` stays
+complete. `--job <job.json>` returns that job's complete record with history
+and notes. `notion list` and `qbittorrent list` own the enumeration detail and
+are the only commands that emit `limited`. `limited: true` means `--limit`
+capped the returned list and the list is incomplete. Narrow with filters
+(`--complete`, `--hash`, `--status`) or drop the limit before decisions.
+Dry-run plans and `inventory` stay complete by default. `status` job rows are
+summaries (`{id, stage, verify_status, torrent, title, notion_page}`).
 
 ### Notion row fields
 

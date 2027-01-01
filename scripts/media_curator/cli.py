@@ -9,6 +9,7 @@ import re
 import shlex
 import sys
 from collections.abc import Callable, Iterable, Sequence
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -420,13 +421,8 @@ def _run_probe(args: argparse.Namespace) -> int:
     return 0
 
 
-_STATUS_LIST_KEYS = (
-    "notion_rows",
-    "torrents",
-    "jobs",
-    "unmatched_notion",
-    "unmatched_torrents",
-)
+_STALE_AFTER_DAYS = 30
+_STATUS_LIST_KEYS = ("jobs", "mismatches")
 
 
 def _job_summary(job: dict[str, Any]) -> dict[str, Any]:
@@ -438,6 +434,33 @@ def _job_summary(job: dict[str, Any]) -> dict[str, Any]:
         "title": job.get("qbit_name"),
         "notion_page": job.get("notion_page_id"),
     }
+
+
+def _value_counts(rows: Sequence[dict[str, Any]], key: str) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for row in rows:
+        label = row.get(key)
+        if isinstance(label, str):
+            out[label] = out.get(label, 0) + 1
+    return out
+
+
+def _is_stale(path: Path) -> bool:
+    modified = datetime.fromtimestamp(path.stat().st_mtime)
+    return modified < datetime.now() - timedelta(days=_STALE_AFTER_DAYS)
+
+
+def _stale_done_jobs(runtime_root: Path | None, job_path: Path | None) -> int:
+    count = 0
+    for path in _sync_job_paths(job_path, runtime_root):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            stale = _is_stale(path)
+        except OSError, ValueError:
+            continue
+        if isinstance(data, dict) and data.get("stage") == "done" and stale:
+            count += 1
+    return count
 
 
 def _cap_status_list(payload: dict[str, Any], key: str, limit: int | None) -> bool:
@@ -482,17 +505,33 @@ def _run_status(args: argparse.Namespace) -> int:
     }
     if data_source_id is not None:
         status_args["data_source_id"] = data_source_id
-    payload = collect_status(**status_args).to_dict()
-    payload["errors"] = [*(payload.get("errors") or []), *source_errors]
-    counts = {key: len(payload.get(key) or []) for key in _STATUS_LIST_KEYS}
-    if not args.full:
-        payload["jobs"] = [_job_summary(job) for job in payload.get("jobs") or []]
-    limited = False
+    report = collect_status(**status_args).to_dict()
+    notion_rows = report.pop("notion_rows") or []
+    torrents = report.pop("torrents") or []
+    jobs = report.pop("jobs") or []
+    unmatched_notion = report.pop("unmatched_notion") or []
+    unmatched_torrents = report.pop("unmatched_torrents") or []
+    complete = sum(1 for item in torrents if item.get("complete"))
+    count = {
+        "notion": _value_counts(notion_rows, "status"),
+        "torrent": {"complete": complete, "incomplete": len(torrents) - complete},
+        "jobs": _value_counts(jobs, "stage"),
+        "unmatched": {"notion": len(unmatched_notion), "torrent": len(unmatched_torrents)},
+        "stale": _stale_done_jobs(runtime_root, args.job),
+    }
+    if args.job is not None:
+        job_rows = list(jobs)
+    else:
+        job_rows = [_job_summary(item) for item in jobs if item.get("stage") != "done"]
+    payload: dict[str, Any] = {
+        "count": count,
+        "jobs": job_rows,
+        "mismatches": report.get("mismatches") or [],
+        "warnings": report.get("warnings") or [],
+        "errors": [*(report.get("errors") or []), *source_errors],
+    }
     for key in _STATUS_LIST_KEYS:
-        if _cap_status_list(payload, key, args.limit):
-            limited = True
-    payload["counts"] = counts
-    payload["limited"] = limited
+        _cap_status_list(payload, key, args.limit)
     output.emit(payload)
     return 1 if payload["errors"] else 0
 
@@ -1019,15 +1058,14 @@ _COMMAND_SPEC = """
 preflight|Check host runtime setup (read-only); Output:
 +{state, message, config, capabilities, errors[]}|_run_preflight|
 +"root~override runtime root path" "live~ping Notion and qBittorrent live"
-status|Show job and source status; Output:
-+{notion_rows[], torrents[], jobs[], mismatches[], unmatched_notion[], unmatched_torrents[],
-+counts{}, limited, warnings[], errors[]}|_run_status|
+status|Show job and source status; Output: count{} (notion status histogram,
++torrent complete/incomplete, jobs per stage, unmatched, stale), jobs[], mismatches[],
++warnings[], errors[]; --job reads one complete job record|_run_status|
 +"job~read status for one job file" "root~override runtime root path"
 +"--stage~filter jobs by stage" "--notion-status~filter Notion rows by status"
 +"--qbit-state~filter torrents by state"
 +"--source:enum(all,notion,qbittorrent,job)=all~select sources to query"
-+"--limit:posint~cap each returned list"
-+"--full:flag~include full job records and history"
++"--limit:posint=10~cap jobs and mismatches"
 init|Set up and verify the workspace; Output:
 +{runtime_root, layout, checks[], errors[]}|_run_init|
 +"root~override runtime root path" "live~ping Notion and qBittorrent live"

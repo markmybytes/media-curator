@@ -157,7 +157,7 @@ filesystem-mutating command takes `--dry-run`.
 ```bash
 preflight [--live]
 init --runtime-root <runtime-root> [--live]
-status [--source all|notion|qbittorrent|job] [--limit N] [--full]
+status [--source all|notion|qbittorrent|job] [--limit N]
 qbittorrent list [--complete] [--hash <hash>] [--limit N]
 qbittorrent export <hash> release.torrent --dry-run [--archive-dir <dir>]
 qbittorrent files <hash>

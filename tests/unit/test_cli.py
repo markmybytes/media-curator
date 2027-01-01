@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -373,41 +375,77 @@ def test_status_limit_counts_and_job_summaries(
         "verify_status": "passed",
         "history": [{"task": "organize", "detail": "ok", "outcome": "ok", "ts": "ts"}],
     }
-    _raw_job(jobs / "one.json", job_id="one", **base)
+    one = _raw_job(jobs / "one.json", job_id="one", **base)
     _raw_job(jobs / "two.json", job_id="two", **base)
+    _raw_job(jobs / "done.json", job_id="done", **{**base, "stage": "done"})
+    stale = _raw_job(jobs / "stale.json", job_id="stale", **{**base, "stage": "done"})
+    old = time.time() - 31 * 86400
+    os.utime(stale, (old, old))
 
     base_args = ["status", "--source", "job", "--runtime-root", str(root)]
     assert main([*base_args, "--limit", "1"]) == 0
     payload = json.loads(capsys.readouterr().out)
-    assert payload["counts"] == {
-        "notion_rows": 0,
-        "torrents": 0,
-        "jobs": 2,
-        "unmatched_notion": 0,
-        "unmatched_torrents": 0,
+    assert set(payload) == {"count", "jobs", "mismatches", "warnings", "errors"}
+    assert payload["count"] == {
+        "notion": {},
+        "torrent": {"complete": 0, "incomplete": 0},
+        "jobs": {"organize": 2, "done": 2},
+        "unmatched": {"notion": 0, "torrent": 0},
+        "stale": 1,
     }
-    assert payload["limited"] is True
-    assert len(payload["jobs"]) == 1
-    assert payload["jobs"][0] == {
-        "id": "one",
-        "stage": "organize",
-        "verify_status": "passed",
-        "torrent": "abc123",
-        "title": "Release",
-        "notion_page": "page-1",
-    }
+    assert payload["jobs"] == [
+        {
+            "id": "one",
+            "stage": "organize",
+            "verify_status": "passed",
+            "torrent": "abc123",
+            "title": "Release",
+            "notion_page": "page-1",
+        }
+    ]
 
     assert main(base_args) == 0
     payload = json.loads(capsys.readouterr().out)
-    assert payload["limited"] is False
-    assert len(payload["jobs"]) == 2
+    assert [item["id"] for item in payload["jobs"]] == ["one", "two"]
     assert "history" not in payload["jobs"][0]
 
-    assert main([*base_args, "--full"]) == 0
+    assert main(["status", "--source", "job", "--job", str(one)]) == 0
     payload = json.loads(capsys.readouterr().out)
-    assert payload["limited"] is False
-    assert payload["jobs"][0]["history"][0]["task"] == "organize"
+    assert payload["count"]["jobs"] == {"organize": 1}
     assert payload["jobs"][0]["notion_page_id"] == "page-1"
+    assert payload["jobs"][0]["history"][0]["task"] == "organize"
+
+
+def test_status_count_histograms_from_sources(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "root"
+    jobs = root / ".media-curator" / "jobs"
+    _raw_job(
+        jobs / "one.json",
+        job_id="one",
+        stage="organize",
+        runtime_root=str(root),
+        staging_root=str(root / "staging"),
+        library_root=str(root / "library"),
+        notion_page_id="page-1",
+        qbit_hash="abc123",
+    )
+    pages = [_page("page-1", "Downloading"), _page("page-2", "Done"), _page("page-3", "Done")]
+    monkeypatch.setenv("MC_NOTION_TOKEN", "token")
+    monkeypatch.setenv("MC_NOTION_DATA_SOURCE_ID", "data-source-1")
+    monkeypatch.setattr(cli, "notion_client", lambda: SyncNotion(pages))
+    monkeypatch.setattr(
+        cli,
+        "qbit_client",
+        lambda: SyncQBit([_torrent("abc123", complete=True), _torrent("def456", complete=False)]),
+    )
+
+    assert main(["status", "--runtime-root", str(root)]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["count"]["notion"] == {"Downloading": 1, "Done": 2}
+    assert payload["count"]["torrent"] == {"complete": 1, "incomplete": 1}
+    assert payload["count"]["unmatched"] == {"notion": 2, "torrent": 1}
 
 
 # --- inventory / diff -------------------------------------------------------

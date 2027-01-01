@@ -92,9 +92,11 @@ Status values use capital letters. No mapping layer exists.
   An unmapped-looking Destination takes the same folder test.
 - `notion list` fetches all pages by default. `limited: true` appears only when
   an explicit `--limit` stops pagination. `limited: true` is a hard stop for
-  every consumer. `status` and `qbittorrent list` also take `--limit`, emit
-  uncapped `counts`, and set `limited: true` when capped — re-run without
-  `--limit` or narrow with filters before any decision based on their lists.
+  every consumer. `qbittorrent list` also takes `--limit`, emits uncapped
+  `counts`, and sets `limited: true` when capped — re-run without `--limit` or
+  narrow with filters before any decision based on its list. `status --limit`
+  caps only the `jobs` and `mismatches` queues. Its `count` object stays
+  complete.
 - Host race guard: a mutating task command fails when another host touched the
   job within 30 minutes (`last_host`, `last_op_ts`). Report and stop.
 - Multi-item releases: create the approved rows and archive the `.torrent` per
@@ -115,8 +117,8 @@ Stage 3 is the one consolidated approval per batch: Shape 2 with the per-release
 ### Resuming across sessions
 
 1. Run `preflight`.
-2. Run `status --source job` (job summaries; add `--full` for full records and
-   history).
+2. Run `status --source job` — the active queue with stage and verify_status.
+   The agent derives the next steps from the state machine (§Status↔stage↔task).
 3. Locate the hold point (`verify` or `deploy`).
 4. Continue Stage 3 or Stage 4 from that hold point. Do not re-bind: rebinding the same page and hash is idempotent.
 
@@ -202,9 +204,10 @@ media-curator qbittorrent files <hash>
 media-curator status --source job --runtime-root <runtime-root>
 ```
 
-Join `Downloading` rows to qBittorrent state with `status --source all` (it
-lists matched and unmatched rows and torrents; `counts` gives uncapped totals,
-`limited: true` means the list was capped — re-run complete before deciding).
+Join `Downloading` rows to qBittorrent state with `status --source all`. Its
+`count` object gives unmatched counts and distributions. `notion list` and
+`qbittorrent list` own the detail lists. On those lists, `limited: true` means
+`--limit` capped the list and it is incomplete. Re-run complete before deciding.
 Unmatched pairs with fuzzy titles (romaji ↔ kanji, subtitle names) are agent
 judgment: verify with provider title research before claiming a match. Never
 bind on a fuzzy match without the Stage 3 pair listed.
