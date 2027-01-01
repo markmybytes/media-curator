@@ -7,7 +7,6 @@ import json
 import os
 import re
 import sys
-import tempfile
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import Any
@@ -25,7 +24,7 @@ from media_curator.deploy import (
 from media_curator.fileops import atomic_write_bytes
 from media_curator.inspect_diff import diff_trees
 from media_curator.mapping import MappingError, load
-from media_curator.media import InspectError, classify_extension, frames, probe
+from media_curator.media import InspectError, classify_extension, probe
 from media_curator.organize import (
     generate_mapped_episode_nfos,
     organize_mapped_series,
@@ -80,16 +79,6 @@ def _job_suffix(value: str) -> str:
     return value
 
 
-def _frame_positions(value: str) -> list[float]:
-    try:
-        numbers = [float(part.strip()) for part in value.split(",") if part.strip()]
-    except ValueError as exc:
-        raise argparse.ArgumentTypeError(f"invalid frame positions: {value}") from exc
-    if not numbers or any(not 0 < percent <= 100 for percent in numbers):
-        raise argparse.ArgumentTypeError(f"frame percentages must be positive and <= 100: {value}")
-    return [percent / 100.0 for percent in numbers]
-
-
 def _non_empty(value: str) -> str:
     if not value.strip():
         raise argparse.ArgumentTypeError("must not be empty")
@@ -111,7 +100,6 @@ _TYPES: dict[str, Callable[[str], Any]] = {
     "nonempty": _non_empty,
     "int": int,
     "float": float,
-    "frames": _frame_positions,
     "jobsuffix": _job_suffix,
     "posint": _positive_int,
 }
@@ -141,9 +129,6 @@ def _argument(token: str) -> tuple[tuple[str, ...], dict[str, Any]]:
             kwargs.update(action="append", default=[])
         case "enum":
             kwargs["choices"] = tuple(spec["choices"].split(","))
-        case "frames":
-            kwargs["type"] = _TYPES["frames"]
-            kwargs["default"] = _frame_positions("25,50,75")
         case str() as other:
             kwargs["type"] = _TYPES[other]
     if spec["req"] and name.startswith("-"):
@@ -406,17 +391,6 @@ def _run_diff(args: argparse.Namespace) -> int:
 
 def _run_probe(args: argparse.Namespace) -> int:
     output.emit(probe(args.file))
-    return 0
-
-
-def _run_frames(args: argparse.Namespace) -> int:
-    path: Path = args.file
-    out_dir = args.out or Path(tempfile.gettempdir()) / "media-curator-frames" / path.stem
-    runtime: float | None = args.runtime
-    if runtime is None and isinstance((probed := probe(path).get("runtime_seconds")), float):
-        runtime = probed
-    outputs = frames(path, args.at, out_dir, runtime_seconds=runtime)
-    output.emit({"frames": output.path_list(outputs)})
     return 0
 
 
@@ -960,8 +934,6 @@ init|Set up and verify the workspace environment|_run_init|root live
 inventory|List files and detected roles|_run_inventory|path:path
 diff|Diff two directory trees as JSON|_run_diff|a_root:path b_root:path
 probe|Probe a media file|_run_probe|file:path
-frames|Extract JPEG frames from a video|_run_frames|file:path
-+--at:frames --out:path --runtime:float
 qbittorrent|qBittorrent source commands
   list|List torrents as JSON|_run_qbit_list|--hash:append --complete:flag
   export|Export a .torrent file|_run_qbit_export|hash destination:path --archive-dir:path dry

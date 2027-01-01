@@ -721,17 +721,6 @@ def _build_probe_error(
     return _run(["probe", str(tmp_path / "episode.mkv")], capsys)
 
 
-def _build_frames_error(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> tuple[int, dict[str, Any]]:
-    def fail(_path: Path) -> dict[str, object]:
-        raise InspectError("ffprobe failed for frames contract fixture")
-
-    monkeypatch.setattr(cli, "probe", fail)
-    monkeypatch.setattr(cli, "frames", lambda *_a, **_kw: pytest.fail("frames requested"))
-    return _run(["frames", str(tmp_path / "episode.mkv")], capsys)
-
-
 BUILDERS: dict[str, Builder] = {
     "status": _build_status,
     "init": _build_init,
@@ -752,7 +741,6 @@ BUILDERS: dict[str, Builder] = {
     "task_split_dry_run": _build_task_split_dry_run,
     "task_subtitles_resolve_dry_run": _build_task_subtitles_resolve_dry_run,
     "probe_error": _build_probe_error,
-    "frames_error": _build_frames_error,
 }
 
 EXPECTED_EXIT: dict[str, int] = {
@@ -775,7 +763,6 @@ EXPECTED_EXIT: dict[str, int] = {
     "task_split_dry_run": 0,
     "task_subtitles_resolve_dry_run": 0,
     "probe_error": 1,
-    "frames_error": 1,
 }
 
 

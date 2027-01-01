@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -20,7 +19,6 @@ SUB_EXTS: set[str] = {".ass", ".ssa", ".sup", ".srt"}
 VOBSUB_EXTENSIONS: set[str] = {".idx", ".sub"}
 
 _PROBE_TIMEOUT = 30
-_FFMPEG_TIMEOUT = 60
 _FFMPEG_BINARIES = ("ffprobe", "ffmpeg")
 
 # Embedded-subtitle filename tag vocabulary lives here only.
@@ -230,65 +228,6 @@ def probe(path: Path) -> dict[str, object]:
         ],
         "subtitle_stream_count": subtitle_count,
     }
-
-
-def frames(
-    path: Path,
-    positions: Sequence[float],
-    out_dir: Path,
-    runtime_seconds: float | None = None,
-) -> list[Path]:
-    """Extract JPEG frames at fractional runtime positions (0.0-1.0)."""
-    ffmpeg = shutil.which("ffmpeg")
-    if ffmpeg is None:
-        raise InspectError("ffmpeg is not available on PATH")
-
-    runtime = runtime_seconds
-    if runtime is None and isinstance((probed := probe(path).get("runtime_seconds")), float):
-        runtime = probed
-    if runtime is None or runtime <= 0:
-        raise InspectError(f"runtime unknown for {path}")
-
-    for position in positions:
-        if not 0.0 <= position <= 1.0:
-            raise ValueError(f"frame position must be between 0 and 1: {position}")
-
-    out_dir.mkdir(parents=True, exist_ok=True)
-    outputs: list[Path] = []
-    for position in positions:
-        seconds = runtime * position
-        out_path = out_dir / f"frame_{round(position * 100)}.jpg"
-        try:
-            result = subprocess.run(
-                [
-                    ffmpeg,
-                    "-y",
-                    "-v",
-                    "error",
-                    "-ss",
-                    f"{seconds:.3f}",
-                    "-i",
-                    str(path),
-                    "-frames:v",
-                    "1",
-                    "-vf",
-                    "scale=w='min(640,iw)':h=-2",
-                    str(out_path),
-                ],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                check=False,
-                timeout=_FFMPEG_TIMEOUT,
-            )
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            raise InspectError(f"ffmpeg failed for {path}: {exc}") from exc
-
-        if result.returncode != 0:
-            raise InspectError(f"ffmpeg failed for {path}: {result.stderr.strip()}")
-        outputs.append(out_path)
-    return outputs
 
 
 def subtitle_track_state(path: Path) -> SubtitleState:

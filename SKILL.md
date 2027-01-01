@@ -166,7 +166,6 @@ notion set-status <page-id> Downloading|Organizing --dry-run
 notion row-create --title <t> --destination <value> [--season N] [--year N] [--tmdb-id N] --dry-run
 inventory <path>
 probe <file>
-frames <file> --at 25,50,75 --out <dir>
 diff <a_root> <b_root>
 task bind --runtime-root <runtime-root> --library-root <library-root> \
   --qbit-hash <hash> --notion-page <page-id> --source-path <source-path> \

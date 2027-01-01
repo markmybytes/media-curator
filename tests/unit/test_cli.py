@@ -11,7 +11,6 @@ import pytest
 import media_curator.cli as cli
 import media_curator.config as config
 from media_curator.cli import main
-from media_curator.media import InspectError
 from media_curator.services import NotionError
 
 _MC_ENV = (
@@ -90,7 +89,6 @@ _LEAF_COMMANDS = (
     ["inventory"],
     ["diff"],
     ["probe"],
-    ["frames"],
     ["qbittorrent", "list"],
     ["qbittorrent", "export"],
     ["qbittorrent", "files"],
@@ -311,7 +309,7 @@ def test_qbittorrent_files_requires_url(capsys: pytest.CaptureFixture[str]) -> N
     assert "MC_QBIT_URL" in json.loads(capsys.readouterr().out)["errors"][0]
 
 
-# --- inventory / diff / frames ----------------------------------------------
+# --- inventory / diff -------------------------------------------------------
 
 
 def test_inventory_edges(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -349,58 +347,6 @@ def test_diff_cli_and_missing_root(tmp_path: Path, capsys: pytest.CaptureFixture
 
     assert main(["diff", str(tmp_path / "absent"), str(tmp_path)]) == 1
     assert json.loads(capsys.readouterr().out)["errors"]
-
-
-def test_frames_success_defaults_and_runtime_from_probe(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    movie = tmp_path / "movies" / "ep.mkv"
-    captured: dict[str, Any] = {}
-
-    def fake_frames(
-        path: Path,
-        positions: list[float],
-        out_dir: Path,
-        runtime_seconds: float | None = None,
-    ) -> list[Path]:
-        captured.update(
-            {"path": path, "positions": positions, "out_dir": out_dir, "runtime": runtime_seconds}
-        )
-        return [out_dir / "frame_25.jpg", out_dir / "frame_50.jpg", out_dir / "frame_75.jpg"]
-
-    monkeypatch.setattr(cli, "frames", fake_frames)
-    monkeypatch.setattr(cli, "probe", lambda _path: pytest.fail("probe requested"))
-    monkeypatch.setattr(cli.tempfile, "gettempdir", lambda: str(tmp_path))
-
-    assert main(["frames", str(movie), "--runtime", "100"]) == 0
-    expected = tmp_path / "media-curator-frames" / movie.stem
-    assert json.loads(capsys.readouterr().out) == {
-        "frames": [
-            str(expected / name) for name in ("frame_25.jpg", "frame_50.jpg", "frame_75.jpg")
-        ],
-        "errors": [],
-    }
-    assert captured["positions"] == [0.25, 0.5, 0.75]
-    assert captured["out_dir"] == expected
-    assert captured["runtime"] == 100
-
-    out_dir = tmp_path / "shots"
-    monkeypatch.setattr(cli, "probe", lambda _path: {"runtime_seconds": 200.0})
-    monkeypatch.setattr(
-        cli, "frames", lambda path, positions, out, runtime_seconds=None: [out / "frame_50.jpg"]
-    )
-    assert main(["frames", str(movie), "--at", "50", "--out", str(out_dir)]) == 0
-    assert json.loads(capsys.readouterr().out) == {
-        "frames": [str(out_dir / "frame_50.jpg")],
-        "errors": [],
-    }
-
-    def fail(_path: Path) -> dict[str, object]:
-        raise InspectError("ffprobe failed")
-
-    monkeypatch.setattr(cli, "probe", fail)
-    assert main(["frames", str(movie)]) == 1
-    assert "ffprobe failed" in json.loads(capsys.readouterr().out)["errors"][0]
 
 
 # --- preflight / init -------------------------------------------------------

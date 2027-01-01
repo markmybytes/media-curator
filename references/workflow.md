@@ -372,7 +372,7 @@ Normalized title + Jellyfin kind (release structure) + `Season` decide scope. Ye
 
 - `task deploy finalize --job <job.json> --candidate-root <p> --destination-root <p>`: after a crash, reports deploy state (`intact`, `backed_up`, `promoted`, `promoted_pure_add`, `ambiguous`). Advances stage to `done` only when state is `promoted`/`promoted_pure_add`, stage is at least `verify`, and `verify_status == "passed"`. Anything else is report-only, exit 1. `promoted_pure_add` keys on job history entry `deploy_replace_pure_add` for that destination. No match means `ambiguous`, always agent-mediated.
 - `diff <a_root> <b_root>`: read-only release comparison (path set, size, role). Verdict `duplicate`/`different_release`/`superset`/`subset`. No hashing. Never binds a job.
-- `probe <file>` / `frames <file>`: ffprobe facts and fixed-position frame extraction (optional external binaries) feeding the specials matching ladder (`analysis.md` §1.5) and the embedded-sub three-state label.
+- `probe <file>`: ffprobe facts (optional external binary) feeding the specials matching ladder (`analysis.md` §1.5) and the embedded-sub three-state label. Extract frames directly with ffmpeg when visual comparison is needed.
 - `qbittorrent files <hash>`: per-file path/size/priority with selected/total summary (partial-download detection, P3).
 
 ## Next-step suggestions

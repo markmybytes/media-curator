@@ -14,7 +14,6 @@ from media_curator import media as media_mod
 from media_curator.media import (
     InspectError,
     SubtitleState,
-    frames,
     probe,
     probe_available,
     subtitle_track_state,
@@ -112,84 +111,6 @@ def test_probe_invalid_json_raises(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     )
     with pytest.raises(InspectError, match="invalid JSON"):
         probe(tmp_path / "episode.mkv")
-
-
-def test_frames_uses_fractional_positions_and_seeks_before_input(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    media = tmp_path / "episode.mkv"
-    media.touch()
-    out_dir = tmp_path / "frames"
-    calls: list[tuple[list[str], dict[str, object]]] = []
-
-    def fake_run(cmd: list[str], **kwargs: object) -> object:
-        calls.append((cmd, kwargs))
-        return _completed(cmd)
-
-    _patch_media(monkeypatch, run=fake_run)
-    outputs = frames(media, [0.0, 0.5, 1.0], out_dir, runtime_seconds=100.0)
-
-    assert outputs == [
-        out_dir / "frame_0.jpg",
-        out_dir / "frame_50.jpg",
-        out_dir / "frame_100.jpg",
-    ]
-    assert [cmd[cmd.index("-ss") + 1] for cmd, _ in calls] == ["0.000", "50.000", "100.000"]
-    for cmd, kwargs in calls:
-        assert cmd.index("-ss") < cmd.index("-i")
-        assert cmd[cmd.index("-frames:v") + 1] == "1"
-        assert "640" in cmd[cmd.index("-vf") + 1]
-        assert kwargs.get("shell", False) is False
-        assert kwargs.get("timeout") == 60
-
-
-def test_frames_uses_probe_runtime_when_not_given(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    media = tmp_path / "episode.mkv"
-    media.touch()
-    calls: list[list[str]] = []
-
-    def fake_run(cmd: list[str], **kwargs: object) -> object:
-        calls.append(cmd)
-        if cmd[0] == "ffprobe":
-            return _completed(cmd, stdout=_probe_json(duration="60"))
-        return _completed(cmd)
-
-    _patch_media(monkeypatch, run=fake_run)
-    frames(media, [0.25], tmp_path / "out")
-    ffmpeg_cmd = next(cmd for cmd in calls if cmd[0] == "ffmpeg")
-    assert ffmpeg_cmd[ffmpeg_cmd.index("-ss") + 1] == "15.000"
-
-
-def test_frames_error_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    _patch_media(monkeypatch, binaries=("ffprobe",))
-    with pytest.raises(InspectError, match="ffmpeg"):
-        frames(tmp_path / "episode.mkv", [0.5], tmp_path / "out", runtime_seconds=10.0)
-
-    _patch_media(monkeypatch, binaries=("ffmpeg",))
-    with pytest.raises(InspectError, match="ffprobe"):
-        frames(tmp_path / "episode.mkv", [0.5], tmp_path / "out")
-
-    _patch_media(
-        monkeypatch,
-        run=lambda cmd, **_: _completed(cmd, stdout=_probe_json(duration=None)),
-    )
-    with pytest.raises(InspectError, match="runtime unknown"):
-        frames(tmp_path / "episode.mkv", [0.5], tmp_path / "out")
-
-    _patch_media(monkeypatch)
-    with pytest.raises(ValueError, match="between 0 and 1"):
-        frames(tmp_path / "episode.mkv", [1.5], tmp_path / "out", runtime_seconds=10.0)
-
-    def failing_run(cmd: list[str], **kwargs: object) -> object:
-        if cmd[0] == "ffmpeg":
-            return _completed(cmd, code=1, stderr="bad seek")
-        return _completed(cmd)
-
-    _patch_media(monkeypatch, run=failing_run)
-    with pytest.raises(InspectError, match="bad seek"):
-        frames(tmp_path / "episode.mkv", [0.5], tmp_path / "out", runtime_seconds=10.0)
 
 
 def test_subtitle_state_verified_from_probe(
