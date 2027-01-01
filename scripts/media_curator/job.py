@@ -95,11 +95,20 @@ def staging_dir(runtime_root: str | Path, job_id: str) -> Path:
     return Path(runtime_root) / ".media-curator" / "staging" / job_id
 
 
+def _migrate(data: dict[str, Any]) -> dict[str, Any]:
+    """Migrate job data to the current schema; pass-through when already current."""
+    # WHEN: runs on every job read and write via _normalize, before validation;
+    #   guarded by the version check in _read (newer-than-CLI files never reach here).
+    # HOW: keyed on data.get("version"); steps chain forward (1→2→3) so every older
+    #   version reaches current; never single-step assumptions; never agent-side or doc-side fixes.
+    # WHAT: key aliases, value renames, structural changes — all schema evolution for job.json.
+    # WHY: job files are permanent records (no pruning) written by many CLI eras; the CLI
+    #   owns its data's lifecycle end to end.
+    return data
+
+
 def _normalize(data: dict[str, Any]) -> dict[str, Any]:
-    # All future job-file migrations (key aliases, value renames, structural changes)
-    # belong here at the load/save choke point, chained stepwise (v1->v2->v3) so every
-    # older version reaches current. Never single-step assumptions, never agent-side or
-    # doc-side fixes.
+    data = _migrate(data)
     missing = [key for key in REQUIRED_KEYS if not data.get(key)]
     if missing:
         raise ValueError(f"Job missing required keys: {', '.join(missing)}")
