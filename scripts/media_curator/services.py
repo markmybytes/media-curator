@@ -56,7 +56,6 @@ def is_retryable_method(method: str) -> bool:
 
 
 def _retry_after_seconds(exc: HTTPError) -> float | None:
-    """Parse a Retry-After header as seconds or an HTTP date."""
     headers = exc.headers
     if headers is None:
         return None
@@ -78,7 +77,6 @@ def _retry_after_seconds(exc: HTTPError) -> float | None:
 
 
 def _backoff(attempt: int) -> float:
-    """Exponential backoff for a 1-based attempt number."""
     return BASE_BACKOFF_SECONDS * float(2 ** (attempt - 1))
 
 
@@ -260,7 +258,6 @@ class NotionClient:
 
 
 def _seconds_text(value: float) -> str:
-    """Render a retry delay without a trailing .0 when integral."""
     return str(int(value)) if float(value).is_integer() else str(value)
 
 
@@ -442,7 +439,6 @@ class QBitClient:
         self._logged_in = False
 
     def _headers(self, content_type: str | None = None) -> dict[str, str]:
-        """Build request headers, never emitting two Authorization schemes."""
         headers = {
             "Referer": f"{self._base_url}/",
             "Origin": self._base_url,
@@ -458,7 +454,6 @@ class QBitClient:
         return headers
 
     def _login_checked(self) -> None:
-        """Run the cookie login, converting any failure into QBitError."""
         try:
             self._login()
         except QBitError:
@@ -475,7 +470,6 @@ class QBitClient:
             raise QBitError(f"qBittorrent connection failed: {exc}") from exc
 
     def _login(self) -> None:
-        """Log in with the cookie flow; the SID lands in the cookie jar."""
         body = urlencode(
             {"username": self.config.username, "password": self.config.password}
         ).encode("utf-8")

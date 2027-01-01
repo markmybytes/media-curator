@@ -81,7 +81,6 @@ def _job_suffix(value: str) -> str:
 
 
 def _frame_positions(value: str) -> list[float]:
-    """Parse comma-separated percentages into 0-1 frame positions."""
     try:
         numbers = [float(part.strip()) for part in value.split(",") if part.strip()]
     except ValueError as exc:
@@ -131,7 +130,6 @@ _ARG_SPEC = re.compile(
 
 
 def _argument(token: str) -> tuple[tuple[str, ...], dict[str, Any]]:
-    """Parse one compact spec token into argparse flags and keyword arguments."""
     match = _ARG_SPEC.fullmatch(_ALIASES.get(token, token))
     assert match is not None, token
     name, kind = match["name"], match["kind"]
@@ -190,7 +188,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _load_share_env(runtime_root: str | None) -> None:
-    """Load <runtime_root>/.media-curator/.env without overriding real env."""
     if not runtime_root:
         return
     root = Path(runtime_root)
@@ -222,14 +219,12 @@ def notion_data_source_id() -> str:
 
 
 def _emit_job(payload: dict[str, Any], job_path: Path | None) -> None:
-    """Emit a payload, naming the job when one was supplied."""
     if job_path is not None:
         payload["job"] = str(job_path)
     output.emit(payload)
 
 
 def _record_history(job_path: Path, task: str, detail: str) -> None:
-    """Append an ok history entry and stamp the host on the job."""
     job.append_history(job_path, task=task, detail=detail, outcome="ok")
     job.stamp_host(job_path)
 
@@ -240,12 +235,10 @@ def _runtime_root(args: argparse.Namespace) -> Path | None:
 
 
 def _stage_at_least(current: str, target: str) -> str:
-    """Return the later of two stages, so a job update never regresses."""
     return target if job.STAGE_RANKS[target] > job.STAGE_RANKS[current] else current
 
 
 def _require_verified(state: dict[str, Any]) -> None:
-    """Refuse deployment until verification passed."""
     if state.get("verify_status") != "passed":
         found = state.get("verify_status")
         raise ValueError(f"Job verify_status must be 'passed' before deploy, found {found!r}")
@@ -258,12 +251,10 @@ def _pairs(items: Iterable[tuple[Path, Path]]) -> list[dict[str, str]]:
 
 
 def _locale_note_payload(entries: Sequence[dict[str, object]]) -> list[dict[str, str]]:
-    """Make locale note entries JSON-safe by stringifying their path values."""
     return [{"video": str(entry.get("video")), "note": str(entry.get("note"))} for entry in entries]
 
 
 def _collision_payload(entries: Sequence[dict[str, object]]) -> list[dict[str, object]]:
-    """Make collision entries JSON-safe by stringifying their path values."""
     payload: list[dict[str, object]] = []
     for entry in entries:
         sources = entry.get("sources")
@@ -664,7 +655,6 @@ def _run_stage(args: argparse.Namespace) -> int:
 
 
 def _validate_bind_args(args: argparse.Namespace) -> None:
-    """Reject wrong-syntax values and missing host paths before any bind write."""
     values = (
         ("--runtime-root", args.runtime_root),
         ("--library-root", args.library_root),

@@ -49,7 +49,6 @@ def _check(name: str, ok: bool, detail: str) -> dict[str, Any]:
 def _ensure_dir(
     name: str, directory: Path, checks: list[dict[str, Any]], errors: list[str]
 ) -> None:
-    """Create ``directory`` if missing and record whether it already existed."""
     existed = directory.is_dir()
     try:
         directory.mkdir(parents=True, exist_ok=True)
@@ -68,7 +67,6 @@ def _ping(
     checks: list[dict[str, Any]],
     errors: list[str],
 ) -> None:
-    """Run one live ping callable, reporting ok or the error text."""
     if ping is None:
         checks.append(_check(name, False, "client not provided"))
         errors.append(f"{label} failed: client not provided")
@@ -83,7 +81,6 @@ def _ping(
 
 
 def _ensure_context_file(target: Path, checks: list[dict[str, Any]], errors: list[str]) -> None:
-    """Copy the packaged CONTEXT.template.md skeleton when absent."""
     if target.exists():
         checks.append(_check("context_file", True, f"already present {target}"))
         return
@@ -109,7 +106,6 @@ def _seed_config(
     checks: list[dict[str, Any]],
     errors: list[str],
 ) -> None:
-    """Seed config.json with runtime_root, qbit_mount, qbit_root; never overwrite."""
     path = config.config_path()
     if path is None:
         detail = "home directory could not be resolved; not seeded"
@@ -172,7 +168,6 @@ def _seed_config(
 
 
 def _seed_share_env(resolved_root: Path, checks: list[dict[str, Any]], errors: list[str]) -> None:
-    """Seed the shared <runtime_root>/.media-curator/.env from the template; never overwrite."""
     share_env = resolved_root / ".media-curator" / ".env"
     if share_env.exists():
         try:
@@ -201,7 +196,6 @@ def _seed_share_env(resolved_root: Path, checks: list[dict[str, Any]], errors: l
 
 
 def _top_level_dirs(root: Path) -> list[str]:
-    """Sorted names of non-hidden directories directly under ``root``."""
     try:
         return sorted(
             entry.name
@@ -217,7 +211,6 @@ def _is_template_context(text: str) -> bool:
 
 
 def _append_notes(text: str, notes: list[str], *, today: str) -> str:
-    """Append dated note lines under ## Notes (or at EOF when that section is absent)."""
     lines = text.splitlines()
     note_lines = [f"- {today}: {note}" for note in notes]
     notes_index = next((i for i, line in enumerate(lines) if line.strip() == "## Notes"), None)

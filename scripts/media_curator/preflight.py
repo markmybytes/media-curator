@@ -55,12 +55,10 @@ def _with_setup_block(message: str, missing: list[str]) -> str:
 
 
 def _resolve_runtime_root(flag: Path | None = None) -> tuple[str | None, str | None]:
-    """Resolve the runtime root: --runtime-root flag > config.json."""
     return config.runtime_root_from(flag)
 
 
 def _read_share_env(runtime_root: str | None) -> tuple[str | None, bool]:
-    """Return (share env text or None, unreadable); a missing file reads as empty text."""
     if runtime_root is None:
         return None, False
     path = Path(runtime_root) / ".media-curator" / ".env"
@@ -71,7 +69,6 @@ def _read_share_env(runtime_root: str | None) -> tuple[str | None, bool]:
 
 
 def _resolve_env_source(name: str, share_text: str | None) -> str | None:
-    """Resolve a secret key: real environment > share env."""
     if os.environ.get(name):
         return "environment"
     if share_text:
@@ -129,7 +126,6 @@ def _qbit_ping(secret: Callable[[str], str | None]) -> str:
 def _capability(
     ping: Callable[[Callable[[str], str | None]], str], secret: Callable[[str], str | None]
 ) -> dict[str, Any]:
-    """Run one live ping, reporting ok or the failure detail."""
     try:
         ping(secret)
     except Exception as exc:

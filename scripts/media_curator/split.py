@@ -127,7 +127,6 @@ def load_split_plan(path: Path) -> SplitPlan:
 
 
 def _items_entry(root: Path) -> Path | None:
-    """Return any staging entry whose name case-folds to ``_items``."""
     for entry in sorted(root.iterdir()):
         if entry.name.casefold() == ITEMS_DIR.casefold():
             return entry

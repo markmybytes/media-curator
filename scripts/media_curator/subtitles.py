@@ -86,7 +86,6 @@ def is_recognized_language_token(token: str) -> bool:
 
 
 def _is_native(token: str, original_language: str | None) -> bool:
-    """Whether a normalized locale token belongs to the original language family."""
     if original_language is None:
         return False
     if token == original_language:
@@ -186,7 +185,6 @@ class _SubtitleUnit:
 
 
 def _group_units(paths: list[Path]) -> tuple[list[_SubtitleUnit], list[Path]]:
-    """Group same-stem .idx/.sub pairs; return units in input order plus lone files."""
     order = {path: index for index, path in enumerate(paths)}
     vobsub_groups: dict[tuple[Path, str], dict[str, Path]] = {}
     units: list[_SubtitleUnit] = []
@@ -456,7 +454,6 @@ def _bare_name_error(value: object) -> str | None:
 
 
 def _language_position_error(name: str) -> str | None:
-    """Require a recognized language token to sit rightmost before flags."""
     tokens = [token for token in Path(name).stem.split(".") if token]
     while tokens and tokens[-1].lower() in FLAG_TOKENS:
         tokens.pop()
@@ -469,7 +466,6 @@ def _language_position_error(name: str) -> str | None:
 
 
 def _sibling_collision(source: Path, target_name: str) -> Path | None:
-    """Return a sibling matching ``target_name`` case-folded, excluding source."""
     folded = target_name.casefold()
     for entry in sorted(source.parent.iterdir()):
         if entry.name.casefold() == folded and entry != source:

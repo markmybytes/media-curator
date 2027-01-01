@@ -58,7 +58,6 @@ class FileOps:
         self._test_logs: list[str] = []
 
     def _norm(self, p: Path) -> Path:
-        """Normalize a path to absolute form."""
         try:
             return p.resolve()
         except OSError:

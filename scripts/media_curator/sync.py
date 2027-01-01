@@ -43,12 +43,10 @@ class SyncReport:
 
 
 def _missing_torrent(entries: list[tuple[dict[str, Any], dict[str, Any] | None]]) -> bool:
-    """Whether an incomplete job has no matching torrent in qBittorrent."""
     return any(torrent is None and job.get("stage") != "done" for job, torrent in entries)
 
 
 def _aggregate_evidence(entries: list[tuple[dict[str, Any], dict[str, Any] | None]]) -> str:
-    """Aggregate torrent evidence for every job bound to one page."""
     if any(
         torrent is not None and torrent.get("state") in _BLOCKING_STATES for _, torrent in entries
     ):
@@ -66,7 +64,6 @@ def _target_for_page(
     *,
     new_entries: list[tuple[dict[str, Any], dict[str, Any] | None]] | None = None,
 ) -> str | None:
-    """Return the next status for one page from all its job/torrent evidence."""
     current = row.get("status")
     evidence = _aggregate_evidence(entries)
     if current == DONE:
@@ -103,7 +100,6 @@ def _ensure_torrent_name(
     names: list[str],
     errors: list[str],
 ) -> None:
-    """Append missing torrent names as new lines; never rewrite existing lines."""
     if not names:
         return
     try:
@@ -130,7 +126,6 @@ def _ensure_torrent_name(
 
 
 def _job_history_path(job: dict[str, Any]) -> Path | None:
-    """Resolve the job file path for a report job, when it names real roots."""
     runtime_root = job.get("runtime_root")
     job_id = job.get("job_id")
     if not isinstance(runtime_root, str) or not runtime_root:
@@ -146,7 +141,6 @@ def _record_reopen(
     torrent_hash: str,
     errors: list[str],
 ) -> None:
-    """Append the dated re-open record to the new job's history."""
     path = _job_history_path(job)
     if path is None or not path.is_file():
         return

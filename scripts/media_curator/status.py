@@ -71,7 +71,6 @@ def property_text(page: dict[str, Any], property_name: str) -> str:
 
 
 def _property_value(prop: Any) -> Any:
-    """Extract a plain Python value from one Notion property object."""
     if not isinstance(prop, dict):
         return None
     for key in ("title", "rich_text"):
@@ -151,7 +150,6 @@ def _fetch_notion_rows(
     data_source_id: str,
     errors: list[str],
 ) -> list[dict[str, Any]] | None:
-    """Return the complete normalized snapshot, or ``None`` when the source failed."""
     rows: list[dict[str, Any]] = []
     cursor: str | None = None
     try:
@@ -183,7 +181,6 @@ def _fetch_torrents(
     client: QBitClient,
     errors: list[str],
 ) -> list[dict[str, Any]] | None:
-    """Return the complete torrent snapshot, or ``None`` when the source failed."""
     try:
         statuses = client.torrents()
     except Exception as exc:  # external source: keep partial data on any failure

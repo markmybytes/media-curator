@@ -48,19 +48,16 @@ def _require_dir(path: Path, label: str) -> None:
 
 
 def _season_dir(root: Path, season: int) -> Path:
-    """Resolve a season directory, preferring the zero-padded spelling."""
     padded = root / f"Season {season:02d}"
     return padded if padded.is_dir() else root / f"Season {season}"
 
 
 def _is_season_named(path: Path) -> bool:
-    """Whether the path name looks like a season folder such as ``Season 02``."""
     name = path.name.lower()
     return name.startswith("season ") and name[7:].strip().isdigit()
 
 
 def _is_inheritable(rel: Path) -> bool:
-    """Whether a target file should be inherited by the candidate."""
     return is_artwork(rel) or rel.name.lower().endswith(".nfo")
 
 
@@ -71,7 +68,6 @@ def _inherit(
     *,
     dry_run: bool,
 ) -> None:
-    """Copy inheritable files missing from the candidate tree."""
     for src in sorted(src_root.rglob("*")):
         rel = src.relative_to(src_root)
         if not src.is_file() or not _is_inheritable(rel):
@@ -91,7 +87,6 @@ def _inherit(
 
 
 def _blocking_missing(source: Path, destination: Path) -> list[Path]:
-    """Target files absent from the candidate that inheritance will not copy."""
     if not destination.is_dir():
         return []
     missing: list[Path] = []
@@ -128,12 +123,10 @@ def ensure_same_device(candidate: Path, destination: Path) -> None:
 
 
 def _backup_path(destination: Path) -> Path:
-    """Sibling backup path for a destination about to be replaced."""
     return destination.with_name(f"{destination.name}.backup-{datetime.now():%Y%m%d-%H%M%S}")
 
 
 def _collect_stays_in_place(candidate_root: Path, source: Path, result: ReplaceResult) -> None:
-    """Record candidate season folders other than the requested one."""
     requested = source.resolve()
     for child in sorted(candidate_root.iterdir()):
         if not child.is_dir() or not _is_season_named(child):
@@ -324,7 +317,6 @@ def merge_candidate(
 
 
 def _backups_for(destination: Path) -> list[Path]:
-    """Existing sibling backups for a destination path."""
     parent = destination.parent
     if not parent.is_dir():
         return []
@@ -333,7 +325,6 @@ def _backups_for(destination: Path) -> list[Path]:
 
 
 def _path_key(value: str | Path) -> str:
-    """Normalized absolute path string for cross-platform history matching."""
     try:
         resolved = Path(value).expanduser().resolve(strict=False)
     except OSError, RuntimeError:
@@ -342,7 +333,6 @@ def _path_key(value: str | Path) -> str:
 
 
 def _same_or_nested_path(left: str, right: str) -> bool:
-    """Whether two normalized path keys are equal or one contains the other."""
     left_key = _path_key(left)
     right_key = _path_key(right)
     return (
@@ -353,7 +343,6 @@ def _same_or_nested_path(left: str, right: str) -> bool:
 
 
 def _history_references_task(job_data: dict[str, Any], destination: Path, task: str) -> bool:
-    """Whether the job history records ``task`` for this destination."""
     entries = job_data.get("history")
     if not isinstance(entries, list):
         return False
@@ -374,7 +363,6 @@ def _history_references_task(job_data: dict[str, Any], destination: Path, task: 
 
 
 def _history_references_pure_add(job_data: dict[str, Any], destination: Path) -> bool:
-    """Whether the job history records a pure add for this destination."""
     return _history_references_task(job_data, destination, "deploy_replace_pure_add")
 
 

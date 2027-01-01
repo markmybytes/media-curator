@@ -80,7 +80,6 @@ def existing_ancestor(path: Path) -> Path:
 
 
 def _collision_errors(pairs: list[tuple[Path, Path]], dst_root: Path) -> list[str]:
-    """Report planned destinations that collide case-insensitively with each other or disk."""
     errors: list[str] = []
     seen: dict[str, Path] = {}
     for _src, dst in pairs:
@@ -394,7 +393,6 @@ class MovieOrganizeResult:
 
 
 def _provided_subtitles(video: Path) -> list[Path]:
-    """Torrent-native subtitles beside the main video; the ``subs`` tree is ignored."""
     if not video.parent.is_dir():
         return []
     return sorted(
@@ -416,10 +414,8 @@ def organize_movie(
     main_video: str | None = None,
 ) -> MovieOrganizeResult:
     """Place one movie video into ``library_root/folder_name``."""
-    error = folder_name_error(folder_name)
-    if error is not None:
+    if error := folder_name_error(folder_name):
         return _movie_error([error])
-
     source_root = source_root.resolve()
     library_root = library_root.resolve()
     part_errors = partial_staging_errors(source_root)
@@ -434,19 +430,22 @@ def organize_movie(
     extra_videos: list[Path] = []
     if len(videos) == 1:
         video = videos[0]
-    elif main_video is None:
-        detail = ", ".join(f"{path.name} ({path.stat().st_size} bytes)" for path in videos)
-        return _movie_error(
-            [
-                "Multiple videos found and no main video was designated: "
-                f"{detail} — decide which is the main video (tokens, runtime, "
-                "user preference) and pass it via --main-video; the other "
-                "videos go to EXTRA"
-            ]
-        )
     else:
         matches = [path for path in videos if path.name == main_video]
-        if len(matches) != 1:
+        if main_video is not None and len(matches) == 1:
+            video = matches[0]
+            extra_videos = [path for path in videos if path != video]
+        elif main_video is None:
+            detail = ", ".join(f"{path.name} ({path.stat().st_size} bytes)" for path in videos)
+            return _movie_error(
+                [
+                    "Multiple videos found and no main video was designated: "
+                    f"{detail} — decide which is the main video (tokens, runtime, "
+                    "user preference) and pass it via --main-video; the other "
+                    "videos go to EXTRA"
+                ]
+            )
+        else:
             known = ", ".join(path.name for path in videos)
             return _movie_error(
                 [
@@ -454,8 +453,6 @@ def organize_movie(
                     f"video in the source tree; videos present: {known}"
                 ]
             )
-        video = matches[0]
-        extra_videos = [path for path in videos if path != video]
 
     movie_dir = library_root / folder_name
     destination_video = movie_dir / video.name
@@ -541,12 +538,9 @@ def organize_movie(
             result.errors.append(f"{relative}: {exc}")
 
     probe = destination_video if destination_video.is_file() else video
-    sidecar = has_subtitle_sidecar(
-        destination_video, [destination for _source, destination in result.subtitles_placed]
-    )
-    result.subtitle_states.append(
-        (destination_video, subtitle_state_label(probe, has_sidecar=sidecar))
-    )
+    placed = [destination for _source, destination in result.subtitles_placed]
+    state = subtitle_state_label(probe, has_sidecar=has_subtitle_sidecar(destination_video, placed))
+    result.subtitle_states.append((destination_video, state))
     return result
 
 
@@ -591,7 +585,6 @@ def series_directory_name(series: SeriesIdentity) -> str:
 
 
 def _unmapped_video_errors(source_root: Path, episode_map: EpisodeMap) -> list[str]:
-    """Refuse staging trees holding videos outside the episode map (fail-closed)."""
     mapped = {(source_root / episode.file).resolve() for episode in episode_map.episodes}
     unmapped = [
         path.relative_to(source_root).as_posix()
@@ -677,7 +670,6 @@ def _place_nfo(
     dry_run: bool,
     force: bool,
 ) -> Literal["created", "updated", "skipped"]:
-    """Write an episode NFO, predicting the action without touching disk on dry run."""
     if dry_run:
         nfo = video.with_suffix(".nfo")
         if nfo.exists() and not force:
@@ -704,7 +696,6 @@ def _archive_extras(
     dry_run: bool,
     exclude_subtitles: bool = False,
 ) -> tuple[list[tuple[Path, Path]], list[str]]:
-    """Move leftover source files into the series tree."""
     file_ops = FileOps(dry_run=dry_run, transfer_mode="move", logger=lambda _line: None)
     excluded = {item.source for item in placed}
     excluded.update(source for source, _destination in subtitles_placed)

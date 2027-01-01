@@ -47,17 +47,14 @@ _ALIASES = (("media_root", "runtime_root"), ("source", "source_path"))
 
 
 def _now() -> datetime:
-    """Current UTC time; patched in tests."""
     return datetime.now(UTC)
 
 
 def _hostname() -> str:
-    """This host's name; patched in tests."""
     return socket.gethostname()
 
 
 def _timestamp() -> str:
-    """Current time as an ISO-8601 UTC string."""
     return _now().isoformat()
 
 
@@ -77,7 +74,6 @@ def staging_dir(runtime_root: str | Path, job_id: str) -> Path:
 
 
 def _migrate(data: dict[str, Any]) -> dict[str, Any]:
-    """Rename legacy keys to their canonical name, in place."""
     for old, new in _ALIASES:
         if old in data:
             data.setdefault(new, data.pop(old))
@@ -85,7 +81,6 @@ def _migrate(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def _normalize(data: dict[str, Any]) -> dict[str, Any]:
-    """Migrate, validate and fill timestamps in place."""
     _migrate(data)
     missing = [key for key in REQUIRED_KEYS if not data.get(key)]
     if missing:
@@ -108,7 +103,6 @@ def load(path: Path) -> dict[str, Any]:
 
 
 def _read(path: Path) -> dict[str, Any]:
-    """Parse job JSON without validating the schema."""
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
@@ -142,7 +136,6 @@ def update(path: Path, **fields: Any) -> dict[str, Any]:
 
 
 def _require_forward_stage(current: str, target: str) -> None:
-    """Reject an unknown stage or one earlier than ``current``."""
     if target not in STAGE_RANKS:
         raise ValueError(f"Unknown job stage: {target!r}")
     if STAGE_RANKS[target] < STAGE_RANKS[current]:
@@ -219,7 +212,6 @@ def job_id_for(qbit_hash: str, suffix: str | None = None) -> str:
 
 
 def _resolved_root(name: str, value: str | Path) -> str:
-    """Resolve a root path, rejecting empty and non-absolute values."""
     raw = str(value).strip()
     if raw in ("", "."):
         raise ValueError(f"{name} must not be empty")
@@ -230,7 +222,6 @@ def _resolved_root(name: str, value: str | Path) -> str:
 
 
 def _absolute_path_string(name: str, value: str) -> str:
-    """Validate an absolute path string without requiring it to exist."""
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{name} must be an absolute path string")
     if not (Path(value).is_absolute() or PurePosixPath(value).is_absolute()):
