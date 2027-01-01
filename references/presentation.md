@@ -29,18 +29,6 @@ follows the user.
 <at most one question, in Shape 3 format; may be the next-step approval; omit when none>
 ```
 
-The `State` column shows the row's verbatim Notion status value. Evidence about
-qBit (complete, missing, 2 candidates) goes in the per-row `Note` column, never
-merged into `State`. A `blocked` note under a `Downloading` row is not a
-contradiction — State is what Notion says, notes are what qBit says.
-
-The single question MAY be the next-step approval ("start these N releases?")
-with Options and Default, not only an exception item. Shape 3 stays for
-per-item exceptions.
-
-The "at most one question" limit applies during observation and
-processing.
-
 ## Shape 2 — Batch plan (the one approval per batch)
 
 Before any deploy. One table per release, then one exceptions table, then the
@@ -67,11 +55,6 @@ Not ready (<N>):
 
 Rows to create: <none | name + Destination + year + TMDB id>
 ```
-
-Keep the columns fixed. "Match" shows torrent → row so a wrong pair is
-visible. `Subs` shows the subtitle flag or the collision count.
-Not ready lists blocked rows and mapping-held rows with their reasons.
-A release with no exception row has nothing to confirm beyond the table.
 
 ## Shape 3 — Exception question
 

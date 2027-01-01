@@ -3,7 +3,7 @@
 STATUS: template — review this file and remove this marker before first use.
 
 Runtime instance created by `media-curator init`. Read fully at session start.
-Full maintenance rules live in the skill's `SKILL.md`.
+Full maintenance rules live in the skill's `references/formats.md` (§Context file).
 
 ## Ignored
 

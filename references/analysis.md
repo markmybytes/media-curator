@@ -1,32 +1,10 @@
 # Case analysis: structure recognition × decision matrix
 
-Only source of agent judgment knowledge. Two parts, one chain: **Part 1** identifies metadata from the torrent file tree (episodes/seasons/specials). **Part 2** looks up the decision matrix on the identification result and decides the path. Data shapes (paths/job/episode-map/naming) live in `formats.md`. Pipeline behavior (status/services/deploy semantics) live in `workflow.md`.
+Only source of agent judgment knowledge. Data shapes live in `formats.md`. Pipeline behavior lives in `workflow.md`.
 
 Reference convention: each matrix row carries an **M number** (M01–M22). A-axis normalization A1–A11 (A10 is qBit partial file selection, A11 is a single episode or partial season range). T1–T7 are user-language aliases for the A axis.
 
-**Contents**
-
-- 1.0 Iron rules
-- 1.1 Numbering scheme classification (full set)
-- 1.2 Special placement taxonomy
-- 1.3 TMDB model traps
-- 1.4 Non-standard content structures (Stop/Manual family)
-- 1.5 Specials → S0EXX matching instruction set
-- 1.6 Agent flow
-- 1.7 Evidence base
-- 2.1 Axes
-- 2.2 Decisions
-- 2.3 Matrix (grouped by case nature)
-- 2.4 Agent checks (every time, before deploy planning)
-- 2.5 Replace approval
-- 2.6 Detailed rules
-- 2.7 Done condition (all cases with execution)
-
----
-
 # Part 1 — Torrent structure recognition instructions
-
-This part defines **how the agent identifies metadata from the torrent file tree**. It does not define deploy decisions.
 
 ## 1.0 Iron rules
 
@@ -164,8 +142,6 @@ Purpose: map non-main-season videos (fractional/named OVA/OAD folder/mini-series
 
 ## 1.7 Evidence base
 
-Representative packs behind the rules above:
-
 - `Kamisama Kiss S01` tv/62741, `Hoshikuzu Telepath` tv/217404, `Saijo no Osewa` tv/312849.
 - `药屋 S2` tv/220542, `Welsh & Shedar - 11` tv/335788, `Shigatsu TV+OVA` tv/61663.
 - `AoT full pack` tv/1429, `TenSura full pack` tv/82684.
@@ -174,10 +150,7 @@ Representative packs behind the rules above:
 - `YuYuYu franchise full pack` tv/71493 + 3 movies + tv/117786.
 - `Kyoukai no Kanata`, `Tasogare Otome`, `Carnival Phantasm` tv/43295.
 
-Schemes covered: bare `NN`, `EpNN`/`ENN`, `SxxExx` (incl. `E>200` absolute),
-`第N話`, `[SPxx]`, `[SPxx-N]`, fractional `NN.5`, `E NN(.5)`, `#NNN`, and
-junk tokens. Census lesson: classify structural relationships (folder
-season ↔ cumulative file number), not per-file tokens alone.
+Schemes covered: bare `NN`, `EpNN`/`ENN`, `SxxExx` (incl. `E>200` absolute), `第N話`, `[SPxx]`, `[SPxx-N]`, fractional `NN.5`, `E NN(.5)`, `#NNN`, and junk tokens. Census lesson: classify structural relationships (folder season ↔ cumulative file number), not per-file tokens alone.
 
 ---
 
@@ -272,7 +245,7 @@ M07/M11 are lossy replacement (candidate coverage short). M22 is ambiguous overl
 
 - Every deploy needs user approval (the dry-run JSON is the plan artifact).
 - Always pass `--scope`: `season` for a TV season folder, `series` for a whole-folder swap. Whole-series scope needs explicit approval.
-- `--delete` (old name `--allow-partial-replacement`) needs explicit user acceptance that target-unique files go into backup.
+- `--delete` needs explicit user acceptance that target-unique files go into backup.
 - Backup is never deleted automatically.
 
 ## 2.6 Detailed rules
@@ -281,58 +254,47 @@ M07/M11 are lossy replacement (candidate coverage short). M22 is ambiguous overl
 
 - Entry: standard flow. Movie uses `organize movie`. Series uses `organize series` with the approved mapping.
 - Checks: `destination_root` must not exist. Multi-season/specials mappings go through user approval first.
-- Approval: deploy dry-run plan. Commands: `task verify series|movie`, `task deploy new`.
 - Failure: destination already exists → error. Stage does not advance. Agent re-checks the B axis.
 - Done: deploy exit 0 → `task sync` → `Done`.
 
 ### M02 — Same-name movie, different release (`deploy replace`)
 
 - Entry: `target_root` = the existing movie folder. Scope `series` does a whole-folder swap (backup → promote).
-- Checks: dry-run `missing_files` must be empty (all target files in the candidate, or inheritable `.nfo`/artwork). Not empty → M07 rules.
-- Approval: same as M06 — dry-run plan → one user decision. Empty `missing_files` → one YES is enough.
-- Commands: `task verify movie`, `task deploy replace --scope series`. Failure/Done: same as M06.
+- Checks: dry-run `missing_files` must be empty (all target files in the candidate, or inheritable `.nfo`/artwork). Not empty → M07 rules. Empty `missing_files` → one YES is enough (approval same as M06).
+- Failure/Done: same as M06.
 
 ### M03 · M08 — Duplicate/already deployed
 
 - Checks (all three layers must match before it counts as a duplicate): release tag/group, main video relative path set, and per-file byte size. Run inventory on both sides once.
-  - Filename/tag differs → not duplicate → M02/M06.
-  - Set differs → different release → M02/M06/M07.
-  - Same set + extra extras → superset → M02/M06 approval.
-  - Same set + same sizes → duplicate.
-  - Same set + different sizes → not a duplicate. Same group with a repack/v2 token → M06. Otherwise competing versions → M22.
+  - Filename/tag differs → not duplicate → M02/M06. Set differs → different release → M02/M06/M07. Same set + extra extras → superset → M02/M06 approval. Same set + same sizes → duplicate. Same set + different sizes → not a duplicate. Same group with a repack/v2 token → M06. Otherwise competing versions → M22.
 - Precedence: run the three-layer duplicate check before M22 classification. The check decides a duplicate or a superset there, not M22.
 - Action: no deploy, no Notion change. Report the duplicate. The row stays as is (usually `Done`).
 - Ambiguity → stop and ask the user with both inventories side by side. Notion `Done`/TMDB ID is context, not evidence.
 
 ### M05 · M14 — Add a new season/specials folder to an existing show
 
-- Semantics: pure add — `deploy replace --scope season --season <n>` when the destination season folder is missing: no backup, nothing replaced. Promote the candidate season folder directly into `target_root/Season {n:02d}` (zero-padded). Folder exists → backup + swap. The same change covers `Season 00` (M14).
-- No show-level inheritance: season swap does not touch the target show root.
-- Approval: dry-run states "this season is an add, no backup". Commands: `task verify series`, `task deploy replace --scope season --season <n>`.
-- Done: deploy exit 0 → `task sync` → `Done`.
+- Semantics: pure add — `deploy replace --scope season --season <n>` when the destination season folder is missing. The same change covers `Season 00` (M14). No show-level inheritance: season swap does not touch the target show root.
+- Approval: dry-run states "this season is an add, no backup". Done: deploy exit 0 → `task sync` → `Done`.
 
 ### M06 — Same season, same release group repack or v2 (`deploy replace --scope season`)
 
 - Entry: standard flow. Scope: same release group only (repack/v2 counts). Different release group full overlap → M22. Deploy forks.
-- Checks: dry-run `missing_files` must be empty (all target episodes/extras in the candidate, or inheritable `.nfo`/artwork). The target `Season NN` folder must exist.
+- Checks: dry-run `missing_files` must be empty (all target episodes/extras in the candidate, or inheritable `.nfo`/artwork).
 - Approval: one replace approval. State the backup suffix and the loss (`missing_files` empty means no loss).
-- Command: `task deploy replace --scope season --season <n>`.
 - Notion: standard status. File-level blocks never write `Blocked`.
-- Failure: `missing_files` not empty → M07.
-- Done: deploy exit 0 → `task sync` → `Done`. Report the backup path.
+- Failure: `missing_files` not empty → M07. Done: deploy exit 0 → `task sync` → `Done`. Report the backup path.
 
 ### M07 — Candidate lacks target files (Manual)
 
 - No generic rule. Agent presents diff evidence (replaced/lost/gained counts + collateral item by item) → asks user intent. The decision goes in the Stage 3 approval and the action job history entry (`deploy_replace`). Facts go to the user and re-derive from qBit/job state on demand.
-- CLI `--delete` (old name `--allow-partial-replacement`) still exists as an escape hatch, but is not a flow gate. User intent decides its use.
-- Folder swap stays as is. Cross-group release swaps conventionally replace the whole folder.
+- `--delete` still exists as an escape hatch, but is not a flow gate. User intent decides its use. Folder swap stays as is. Cross-group release swaps conventionally replace the whole folder.
 - Notion: no change before the user decides. Done/failure: same as M06.
 
 ### M10 · M11 — Finished multi-season collection
 
 - Entry: standard flow. One staging root, per-file mapping across seasons.
 - Checks: mapping clean (every file has an unambiguous season/episode). Specials go into `Season 00`. User approves the multi-season mapping before organize.
-- One torrent spanning several real seasons of ONE show: split per season (`task split` with one season-scoped item per season). Bind one job per season row. Rows share the show TMDB ID and differ by `Season`. Each season follows the normal chain and deploys independently (first deploy into a missing season folder is `new`/pure add. A deploy into an already-present season folder takes `merge`.) See §1.1 multi-season collection family rule (folder season + cumulative numbers).
+- One torrent spanning several real seasons of ONE show: split per season (`task split` with one season-scoped item per season). Bind one job per season row. Rows share the show TMDB ID and differ by `Season`. Each season follows the normal chain and deploys independently. See §1.1 multi-season collection family rule (folder season + cumulative numbers).
 - **M10** torrent covers all target seasons: two CLI paths:
   - `deploy replace --scope series`: one approval, whole-show swap. `missing_files` must be empty (otherwise the user must accept partial loss).
   - Per-season `deploy replace --scope season --season <n>`: N approvals, independent `missing_files` check per season. Show-level metadata stays untouched. The per-season loop is the safer default: small blast radius, zero risk to other seasons.
@@ -341,9 +303,7 @@ M07/M11 are lossy replacement (candidate coverage short). M22 is ambiguous overl
 
 ### M12 · M16–M19 — Stop, split, or row creation
 
-- M12 on-air: wait for season end.
-- M16 multi-movie/M17 multi-series: row creation flow — present facts + recommendation + approval. M18 mixed: user splits the release first.
-- M19 no main video: not a media release.
+- M12 on-air: wait for season end. M16 multi-movie/M17 multi-series: row creation flow — present facts + recommendation + approval. M18 mixed: user splits the release first. M19 no main video: not a media release.
 - Common: stop before stage/organize. Report only. Do not change Notion status (`Blocked` comes only from qBit evidence via `task sync`).
 
 ## 2.7 Done condition (all cases with execution)

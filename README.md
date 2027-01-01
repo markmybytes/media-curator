@@ -19,29 +19,14 @@ The skill folder includes the CLI. Nothing else to install.
 ## Usage
 
 Start with [`SKILL.md`](SKILL.md). It is the entry point the agent follows.
-
-Run the CLI from the skill's `scripts/` directory:
-
-```bash
-uv run --no-project python -m media_curator <command>   # uv, downloads Python 3.15
-python -m media_curator <command>                       # Python 3.15+ on PATH
-```
-
-`--help` on any command is the authoritative usage. All output is JSON. Exit
-codes: 0 success, 1 failure or needs-decision, 2 usage.
+`--help` on any command is the authoritative usage. All output is JSON.
 
 ## Configuration
 
-- Per-host config: `~/.config/media-curator/config.json`. Keys: `runtime_root`,
-  `qbit_root`, `qbit_mount`. No environment variable overrides them.
-  `--runtime-root` overrides the config value at invocation.
-- Shared secrets: `<runtime_root>/.media-curator/.env`. It holds secrets and
-  endpoints only. Variable names are in
-  `scripts/media_curator/templates/env.sample`. Load order: real environment,
-  then share file. Earlier sources win.
-- Runtime data: `<runtime_root>/.media-curator/` (jobs, staging, torrent
-  archive, `CONTEXT.md`). Run `init --runtime-root <path>` to seed it. `init`
-  never overwrites existing files.
+Per-host config `~/.config/media-curator/config.json`: shapes and keys in
+[`references/formats.md`](references/formats.md). Setup: `init --runtime-root
+<path>` seeds the runtime data and never overwrites existing files
+([`references/init.md`](references/init.md)).
 
 ## Development
 
