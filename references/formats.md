@@ -201,7 +201,7 @@ Optional keys:
 qbit_name
 source_path
 tmdb_id
-media_type
+media_type             # Jellyfin collection types: movies, tvshows
 folder_name
 episode_map_path
 organize_output_root

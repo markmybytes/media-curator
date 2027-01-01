@@ -594,7 +594,7 @@ def test_task_organize_series_apply_updates_job(
     assert (series_dir / "Season 01" / "Show - 01.nfo").is_file()
     state = _state(job_path)
     assert state["stage"] == "organize"
-    assert state["media_type"] == "劇集"
+    assert state["media_type"] == "tvshows"
     assert state["candidate_root"] == str(series_dir)
     assert state["organize_output_root"] == str(library.resolve())
     assert state["verify_status"] is None

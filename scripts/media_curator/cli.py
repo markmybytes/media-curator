@@ -972,7 +972,7 @@ def _run_organize(args: argparse.Namespace) -> int:
         "errors": result.errors,
     }
     fields: dict[str, Any] = {
-        "media_type": "劇集",
+        "media_type": "tvshows",
         "episode_map_path": str(mapping.resolve()),
         "organize_output_root": str(organize_root.resolve()),
         "verify_status": None,
@@ -1012,7 +1012,7 @@ def _run_organize_movie(args: argparse.Namespace) -> int:
         "errors": result.errors,
     }
     fields: dict[str, Any] = {
-        "media_type": "電影",
+        "media_type": "movies",
         "folder_name": args.folder_name,
         "verify_status": None,
         "stage": _stage_at_least(state["stage"], "organize"),
