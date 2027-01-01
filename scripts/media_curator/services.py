@@ -121,7 +121,7 @@ class NotionError(RuntimeError):
         super().__init__(message)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class NotionConfig:
     """Connection settings for Notion."""
 
@@ -300,7 +300,7 @@ class QBitError(RuntimeError):
         super().__init__(message)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class QBitConfig:
     """Connection settings for qBittorrent and its optional auth proxy."""
 
@@ -372,7 +372,7 @@ def qbit_config_from_env(get: Callable[[str], str | None] | None = None) -> QBit
     )
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class TorrentStatus:
     """qBittorrent torrent state needed by the worker."""
 

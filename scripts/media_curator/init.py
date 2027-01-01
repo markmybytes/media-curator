@@ -18,7 +18,7 @@ _CONTEXT_TEMPLATE = Path(__file__).parent / "templates" / "CONTEXT.template.md"
 _ENV_TEMPLATE = Path(__file__).parent / "templates" / "env.sample"
 
 
-@dataclass
+@dataclass(slots=True)
 class InitReport:
     """Result of one ``init`` run: layout, checks and hard errors."""
 

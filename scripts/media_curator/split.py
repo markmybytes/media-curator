@@ -37,7 +37,7 @@ class SplitPlan(TypedDict):
     items: list[SplitItem]
 
 
-@dataclass
+@dataclass(slots=True)
 class SplitItemResult:
     """Outcome for one item of a split."""
 
@@ -47,7 +47,7 @@ class SplitItemResult:
     files_skipped: list[Path] = field(default_factory=list)
 
 
-@dataclass
+@dataclass(slots=True)
 class SplitResult:
     """Outcome of a split."""
 

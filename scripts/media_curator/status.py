@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
@@ -19,12 +20,22 @@ _PROPERTY_MAP = {
     "Notes": "notes",
 }
 
+
+class NotionStatus(StrEnum):
+    """Notion Status select values written and compared by status and sync."""
+
+    TODO = "Todo"
+    DOWNLOADING = "Downloading"
+    DOWNLOADED = "Downloaded"
+    BLOCKED = "Blocked"
+    DONE = "Done"
+
+
 NOTION_READ_PROPERTIES = tuple(_PROPERTY_MAP)
-_DOWNLOADING = "Downloading"
-_NOTION_COMPLETE_STATES = frozenset({"Downloaded"})
+_NOTION_COMPLETE_STATES = frozenset({NotionStatus.DOWNLOADED})
 
 
-@dataclass
+@dataclass(slots=True)
 class StatusReport:
     """Aggregated read-only status across every source."""
 
@@ -229,14 +240,14 @@ def _job_mismatches(
         if notion_row is not None and torrent is not None:
             notion_status = notion_row.get("status")
             linked = {"job_id": job_id, "notion_page_id": page_id, "qbit_hash": torrent_hash}
-            if torrent["complete"] and notion_status == _DOWNLOADING:
+            if torrent["complete"] and notion_status == NotionStatus.DOWNLOADING:
                 mismatches.append(_mismatch("qbit_complete_notion_downloading", **linked))
             if not torrent["complete"] and notion_status in _NOTION_COMPLETE_STATES:
                 mismatches.append(_mismatch("notion_complete_qbit_incomplete", **linked))
         if notion_ok and notion_row is not None:
             stage = job.get("stage")
             notion_status = notion_row.get("status")
-            if stage == "done" and notion_status != "Done":
+            if stage == "done" and notion_status != NotionStatus.DONE:
                 mismatches.append(
                     _mismatch(
                         "job_done_notion_incomplete",
@@ -245,7 +256,7 @@ def _job_mismatches(
                         notion_status=notion_status,
                     )
                 )
-            if stage != "done" and notion_status == "Done":
+            if stage != "done" and notion_status == NotionStatus.DONE:
                 mismatches.append(
                     _mismatch(
                         "notion_complete_job_not_done",

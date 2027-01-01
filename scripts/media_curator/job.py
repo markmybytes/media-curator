@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import socket
 from datetime import UTC, datetime, timedelta
+from enum import StrEnum
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -39,8 +40,26 @@ OPTIONAL_KEYS = (
     "last_op_ts",
 )
 HISTORY_LIMIT = 50
-STAGE_RANKS = {"download": 0, "stage": 1, "organize": 2, "verify": 3, "done": 4}
 HOST_FRESH_WINDOW = timedelta(minutes=30)
+
+
+class Stage(StrEnum):
+    """Job pipeline stages in forward order."""
+
+    DOWNLOAD = "download"
+    STAGE = "stage"
+    ORGANIZE = "organize"
+    VERIFY = "verify"
+    DONE = "done"
+
+
+STAGE_RANKS: dict[str, int] = {
+    Stage.DOWNLOAD: 0,
+    Stage.STAGE: 1,
+    Stage.ORGANIZE: 2,
+    Stage.VERIFY: 3,
+    Stage.DONE: 4,
+}
 
 _TIMESTAMP_KEYS = ("created_at", "updated_at")
 _ALIASES = (("media_root", "runtime_root"), ("source", "source_path"))

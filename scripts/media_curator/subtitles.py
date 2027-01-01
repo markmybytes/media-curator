@@ -161,11 +161,10 @@ def normalized_subtitle_name(
     subtitle: Path, video_stem: str, original_language: str | None = None
 ) -> str:
     """Rebuild a subtitle name with locale tokens normalized and combined."""
-    name, _notes = normalized_subtitle_name_with_notes(subtitle, video_stem, original_language)
-    return name
+    return normalized_subtitle_name_with_notes(subtitle, video_stem, original_language)[0]
 
 
-@dataclass
+@dataclass(slots=True)
 class MappedSubtitleResult:
     """Result of subtitle sidecar placement."""
 
@@ -177,7 +176,7 @@ class MappedSubtitleResult:
     subtitle_locale_notes: list[dict[str, object]] = field(default_factory=list)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class _SubtitleUnit:
     """One placement unit: a single subtitle or a same-stem .idx/.sub pair."""
 
@@ -391,8 +390,7 @@ def place_movie_subtitles(
     from media_curator.media import is_video
     from media_curator.organize import folder_name_error, under_subs
 
-    error = folder_name_error(folder_name)
-    if error is not None:
+    if (error := folder_name_error(folder_name)) is not None:
         return MappedSubtitleResult(placed=[], errors=[error])
 
     staging_root = staging_root.resolve()
@@ -501,8 +499,7 @@ def apply_subtitle_renames(
             errors.append(f"{label} must be an object")
             continue
         file_value = entry.get("file")
-        file_error = _relative_path_error(file_value)
-        if file_error is not None:
+        if (file_error := _relative_path_error(file_value)) is not None:
             errors.append(f"{label}.{file_error}")
             continue
         assert isinstance(file_value, str)
@@ -519,16 +516,14 @@ def apply_subtitle_renames(
             continue
 
         to_value = entry.get("to")
-        to_error = _bare_name_error(to_value)
-        if to_error is not None:
+        if (to_error := _bare_name_error(to_value)) is not None:
             errors.append(f"{label}.{to_error}")
             continue
         assert isinstance(to_value, str)
         if to_value == source.name:
             errors.append(f"{label}.to is unchanged: {to_value!r}")
             continue
-        language_error = _language_position_error(to_value)
-        if language_error is not None:
+        if (language_error := _language_position_error(to_value)) is not None:
             errors.append(f"{label}.{language_error}")
             continue
 

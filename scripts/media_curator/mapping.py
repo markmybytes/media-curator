@@ -13,7 +13,7 @@ class MappingError(ValueError):
     """Raised when an episode mapping is invalid."""
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class SeriesIdentity:
     """Identity of the series being organized."""
 
@@ -25,7 +25,7 @@ class SeriesIdentity:
     original_language: str | None = None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class EpisodeMapping:
     """Explicit identity for one video file."""
 
@@ -37,7 +37,7 @@ class EpisodeMapping:
     episode_end: int | None = None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class EpisodeMap:
     """A complete series-to-file episode mapping."""
 

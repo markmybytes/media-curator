@@ -45,13 +45,13 @@ _READY_MESSAGE = (
     "Host is ready. Report the observed state and suggest one next step. Write nothing "
     "before the user approves."
 )
-_SETUP_INCOMPLETE_SUFFIX = " Setup incomplete. Ask the user for: {items} before any task."
 
 
 def _with_setup_block(message: str, missing: list[str]) -> str:
     if not missing:
         return message
-    return message + _SETUP_INCOMPLETE_SUFFIX.format(items=", ".join(missing))
+    suffix = f" Setup incomplete. Ask the user for: {', '.join(missing)} before any task."
+    return message + suffix
 
 
 def _resolve_runtime_root(flag: Path | None = None) -> tuple[str | None, str | None]:

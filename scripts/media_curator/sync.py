@@ -9,13 +9,13 @@ from typing import Any
 
 from media_curator import job as job_state
 from media_curator.services import NotionClient, rich_text, select
-from media_curator.status import StatusReport, property_text
+from media_curator.status import NotionStatus, StatusReport, property_text
 
-PENDING_DOWNLOAD = "Todo"
-DOWNLOADING = "Downloading"
-DOWNLOADED = "Downloaded"
-BLOCKED = "Blocked"
-DONE = "Done"
+PENDING_DOWNLOAD = NotionStatus.TODO
+DOWNLOADING = NotionStatus.DOWNLOADING
+DOWNLOADED = NotionStatus.DOWNLOADED
+BLOCKED = NotionStatus.BLOCKED
+DONE = NotionStatus.DONE
 TORRENT_NAME_PROPERTY = "Torrent Name"
 
 _DOWNLOAD_PENDING = frozenset({PENDING_DOWNLOAD, DOWNLOADING})
@@ -26,7 +26,7 @@ _BLOCKING_STATES = frozenset({"error", "missingFiles"})
 MISSING_TORRENT_REASON = "torrent no longer in qBit"
 
 
-@dataclass
+@dataclass(slots=True)
 class SyncReport:
     """Transitions evaluated, planned and applied by one sync pass."""
 

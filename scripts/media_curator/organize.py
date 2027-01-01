@@ -62,7 +62,7 @@ def part_file_block_error(relative: Path) -> str:
     )
 
 
-@dataclass
+@dataclass(slots=True)
 class StageResult:
     """Outcome of a staging copy."""
 
@@ -169,7 +169,7 @@ def stage_copy(
     return result
 
 
-@dataclass
+@dataclass(slots=True)
 class MappedNFOResult:
     """Result of NFO generation from an explicit episode map."""
 
@@ -334,7 +334,7 @@ def subtitle_state_label(probe: Path, *, has_sidecar: bool) -> str:
             return "uninferable"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class MovieOrganizeResult:
     """Result of movie placement."""
 
@@ -496,7 +496,7 @@ def organize_movie(
     return result
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class MappedOrganizeResult:
     """Result of mapping-aware media placement."""
 
@@ -512,7 +512,7 @@ class MappedOrganizeResult:
     subtitle_locale_notes: list[dict[str, object]] = field(default_factory=list)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class _PlacedEpisode:
     source: Path
     destination: Path
@@ -769,7 +769,7 @@ def organize_mapped_series(
     )
 
 
-@dataclass
+@dataclass(slots=True)
 class VerificationResult:
     """Result of verifying one mapped library."""
 
@@ -838,8 +838,7 @@ def verify_mapped_library(candidate_root: Path, episode_map: EpisodeMap) -> Veri
 
 def verify_movie(candidate_root: Path, folder_name: str) -> VerificationResult:
     """Verify one organized movie folder holds exactly one video."""
-    error = folder_name_error(folder_name)
-    if error is not None:
+    if (error := folder_name_error(folder_name)) is not None:
         return VerificationResult(checked=[], errors=[error])
     movie_dir = candidate_root.resolve() / folder_name
     errors: list[str] = []

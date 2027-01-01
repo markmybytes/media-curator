@@ -6,6 +6,7 @@ import os
 import shutil
 from dataclasses import dataclass, field
 from datetime import datetime
+from enum import StrEnum
 from pathlib import Path
 from typing import Any, Literal
 
@@ -17,7 +18,18 @@ MERGE_NOTE = "no backup; nothing deleted or overwritten"
 MERGE_COLLISION_PREVIEW = 5
 
 
-@dataclass
+class DeployState(StrEnum):
+    """Filesystem state classification for a deploy attempt."""
+
+    INTACT = "intact"
+    BACKED_UP = "backed_up"
+    PROMOTED = "promoted"
+    PROMOTED_PURE_ADD = "promoted_pure_add"
+    PROMOTED_UNRECORDED = "promoted_unrecorded"
+    AMBIGUOUS = "ambiguous"
+
+
+@dataclass(slots=True)
 class ReplaceResult:
     """Outcome of a candidate replacement."""
 
@@ -30,7 +42,7 @@ class ReplaceResult:
     stays_in_place: list[Path] = field(default_factory=list)
 
 
-@dataclass
+@dataclass(slots=True)
 class MergeResult:
     """Outcome of a season merge into an existing destination season."""
 
@@ -386,19 +398,19 @@ def inspect_deploy_state(
 
     match candidate_exists, destination_exists, backup_exists:
         case _, True, False if pure_add_history:
-            state = "promoted_pure_add"
+            state = DeployState.PROMOTED_PURE_ADD
         case False, True, False if deploy_new_history:
-            state = "promoted"
+            state = DeployState.PROMOTED
         case False, True, False if gate_fields_ok:
-            state = "promoted_unrecorded"
+            state = DeployState.PROMOTED_UNRECORDED
         case True, True, _:
-            state = "intact"
+            state = DeployState.INTACT
         case True, False, True:
-            state = "backed_up"
+            state = DeployState.BACKED_UP
         case False, True, True:
-            state = "promoted"
+            state = DeployState.PROMOTED
         case _:
-            state = "ambiguous"
+            state = DeployState.AMBIGUOUS
 
     return {
         "state": state,

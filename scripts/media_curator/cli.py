@@ -413,9 +413,8 @@ def _run_frames(args: argparse.Namespace) -> int:
     path: Path = args.file
     out_dir = args.out or Path(tempfile.gettempdir()) / "media-curator-frames" / path.stem
     runtime: float | None = args.runtime
-    if runtime is None:
-        value = probe(path).get("runtime_seconds")
-        runtime = value if isinstance(value, float) else None
+    if runtime is None and isinstance((probed := probe(path).get("runtime_seconds")), float):
+        runtime = probed
     outputs = frames(path, args.at, out_dir, runtime_seconds=runtime)
     output.emit({"frames": output.path_list(outputs)})
     return 0

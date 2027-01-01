@@ -57,7 +57,7 @@ class MediaRole(StrEnum):
     UNKNOWN = "unknown"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class FileClassification:
     """A detected or proposed role for one file."""
 
@@ -68,7 +68,7 @@ class FileClassification:
     reason: str | None = None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class SubtitleState:
     """Three-state embedded-subtitle assessment for a video file."""
 
@@ -244,9 +244,8 @@ def frames(
         raise InspectError("ffmpeg is not available on PATH")
 
     runtime = runtime_seconds
-    if runtime is None:
-        runtime_value = probe(path).get("runtime_seconds")
-        runtime = runtime_value if isinstance(runtime_value, float) else None
+    if runtime is None and isinstance((probed := probe(path).get("runtime_seconds")), float):
+        runtime = probed
     if runtime is None or runtime <= 0:
         raise InspectError(f"runtime unknown for {path}")
 
