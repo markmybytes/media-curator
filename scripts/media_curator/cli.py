@@ -758,6 +758,7 @@ def _run_bind(args: argparse.Namespace) -> int:
         "source_path": args.source_path,
         "tmdb_id": args.tmdb_id,
         "job_id": job_id,
+        "version": job.JOB_SCHEMA_VERSION,
     }
     state = job.merge(job_path, **fields) if args.dry_run else job.bind(job_path, **fields)
     if not args.dry_run:

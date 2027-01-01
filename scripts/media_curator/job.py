@@ -20,7 +20,10 @@ REQUIRED_KEYS = (
     "notion_page_id",
     "qbit_hash",
 )
+JOB_SCHEMA_VERSION = 1
+
 OPTIONAL_KEYS = (
+    "version",
     "qbit_name",
     "source_path",
     "tmdb_id",
@@ -137,10 +140,16 @@ def _read(path: Path) -> dict[str, Any]:
     return data
 
 
-def save(path: Path, data: dict[str, Any]) -> None:
-    """Write job state to ``path`` atomically."""
+def save(path: Path, data: dict[str, Any]) -> dict[str, Any]:
+    """Write job state to ``path`` atomically and return the written state.
+
+    Every write stamps the current schema version, so files from older
+    eras heal their label on the first task that touches them.
+    """
     payload = _normalize(dict(data))
+    payload["version"] = JOB_SCHEMA_VERSION
     atomic_write_text(Path(path), json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+    return payload
 
 
 def update(path: Path, **fields: Any) -> dict[str, Any]:
@@ -156,8 +165,7 @@ def update(path: Path, **fields: Any) -> dict[str, Any]:
         _require_forward_stage(data["stage"], fields["stage"])
     data.update(fields)
     data["updated_at"] = _timestamp()
-    save(path, data)
-    return data
+    return save(path, data)
 
 
 def _require_forward_stage(current: str, target: str) -> None:
@@ -266,6 +274,7 @@ def merge(
     source_path: str | None = None,
     tmdb_id: int | None = None,
     job_id: str | None = None,
+    version: int | None = None,
 ) -> dict[str, Any]:
     """Merge binding fields into the job at ``path`` without writing it."""
     target = Path(path)
@@ -279,7 +288,7 @@ def merge(
         "staging_root": _resolved_root("staging_root", staging_root),
         "library_root": _resolved_root("library_root", library_root),
     }
-    optional: dict[str, Any] = {"qbit_name": qbit_name, "tmdb_id": tmdb_id}
+    optional: dict[str, Any] = {"qbit_name": qbit_name, "tmdb_id": tmdb_id, "version": version}
     if source_path is not None:
         optional["source_path"] = _absolute_path_string("source_path", source_path)
     existing_id = data.get("job_id")
@@ -311,6 +320,7 @@ def bind(
     source_path: str | None = None,
     tmdb_id: int | None = None,
     job_id: str | None = None,
+    version: int | None = None,
 ) -> dict[str, Any]:
     """Bind a job to its sources and roots, then save and return it."""
     data = merge(
@@ -324,6 +334,6 @@ def bind(
         source_path=source_path,
         tmdb_id=tmdb_id,
         job_id=job_id,
+        version=version,
     )
-    save(path, data)
-    return data
+    return save(path, data)

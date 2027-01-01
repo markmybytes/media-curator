@@ -8,6 +8,7 @@
   "library_root": "<PATH>/library",
   "qbit_name": "Release",
   "tmdb_id": 123,
+  "version": 1,
   "source_path": "<PATH>/downloads/Release",
   "created_at": "<TS>",
   "updated_at": "<TS>",
