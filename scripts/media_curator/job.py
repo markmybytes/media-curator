@@ -35,6 +35,7 @@ OPTIONAL_KEYS = (
     "nfo_status",
     "subtitle_status",
     "blockers",
+    "notes",
     "history",
     "last_host",
     "last_op_ts",
@@ -110,6 +111,11 @@ def _normalize(data: dict[str, Any]) -> dict[str, Any]:
         raise ValueError(f"Job has unknown keys: {', '.join(unknown)}")
     if data["stage"] not in STAGE_RANKS:
         raise ValueError(f"Unknown job stage: {data['stage']!r}")
+    notes = data.get("notes")
+    if notes is not None and not (
+        isinstance(notes, list) and all(isinstance(item, str) for item in notes)
+    ):
+        raise ValueError("Job notes must be a list of strings")
     now = _timestamp()
     data.setdefault("created_at", now)
     data.setdefault("updated_at", data["created_at"])

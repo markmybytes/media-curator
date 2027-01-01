@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -97,6 +98,7 @@ _LEAF_COMMANDS = (
     ["notion", "list"],
     ["notion", "set-status"],
     ["notion", "row-create"],
+    ["task", "note"],
     ["task", "sync"],
     ["task", "stage"],
     ["task", "bind"],
@@ -506,6 +508,44 @@ def test_preflight_corrupt_config_exits_one(
 
 
 # --- task nfo / organize / verify -------------------------------------------
+
+
+def test_task_note_append_dry_run_and_unknown_job(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "root"
+    job_path = _raw_job(
+        root / ".media-curator" / "jobs" / "job-1.json",
+        job_id="job-1",
+        stage="download",
+        runtime_root=str(root),
+        staging_root=str(root / "staging"),
+        library_root=str(root / "library"),
+        notion_page_id="page-1",
+        qbit_hash="abc123",
+    )
+    args = ["task", "note", "--job", "job-1", "--runtime-root", str(root)]
+
+    assert main([*args, "--dry-run", "wait", "for", "user"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["dry_run"] is True
+    assert re.fullmatch(r"\[\d{4}-\d{2}-\d{2}\] wait for user", payload["planned"]["note"])
+    assert "notes" not in _state(job_path)
+
+    assert main([*args, "wait", "for", "user"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["errors"] == []
+    assert payload["notes"] == [payload["appended"]]
+    assert payload["appended"].endswith("] wait for user")
+    assert _state(job_path)["notes"] == [payload["appended"]]
+
+    assert main([*args, "second"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert len(payload["notes"]) == 2
+    assert _state(job_path)["notes"] == payload["notes"]
+
+    assert main(["task", "note", "--job", "absent", "--runtime-root", str(root), "x"]) == 1
+    assert "Unknown job" in json.loads(capsys.readouterr().out)["errors"][0]
 
 
 def test_task_nfo_stale_verify_dry_run_and_apply(

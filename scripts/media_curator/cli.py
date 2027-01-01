@@ -127,6 +127,9 @@ def _argument(token: str) -> tuple[tuple[str, ...], dict[str, Any]]:
     assert spec is not None, token
     name, kind = spec["name"], spec["kind"]
     kwargs: dict[str, Any] = {"help": help_text}
+    if name.endswith("..."):
+        name = name[:-3]
+        kwargs["nargs"] = "+"
     match kind:
         case "flag":
             kwargs["action"] = "store_true"
@@ -534,6 +537,27 @@ def _run_status(args: argparse.Namespace) -> int:
         _cap_status_list(payload, key, args.limit)
     output.emit(payload)
     return 1 if payload["errors"] else 0
+
+
+def _run_note(args: argparse.Namespace) -> int:
+    runtime_root = _runtime_root(args)
+    if runtime_root is None:
+        raise ValueError(
+            "runtime_root is not set: pass --runtime-root <path> or set runtime_root in config.json"
+        )
+    job_path = job.job_path(runtime_root, args.job)
+    if not job_path.is_file():
+        raise ValueError(f"Unknown job {args.job!r} under {runtime_root}")
+    state = job.guard_host(job_path)
+    note = f"[{datetime.now().strftime('%Y-%m-%d')}] {' '.join(args.text)}"
+    if args.dry_run:
+        output.emit({"planned": {"note": note}, "dry_run": True})
+        return 0
+    raw = state.get("notes")
+    notes = [*raw, note] if isinstance(raw, list) else [note]
+    updated = job.update(job_path, notes=notes)
+    output.emit({"appended": note, "notes": updated["notes"], "errors": []})
+    return 0
 
 
 def _run_preflight(args: argparse.Namespace) -> int:
@@ -1105,6 +1129,9 @@ notion|Notion source commands
 +"--season:int~season number for series" "--year:int~Release Year number"
 +"--tmdb-id:int~TMDB show or movie id" "dry~plan only, write nothing"
 task|Curation task steps
+  note|Append a dated note to a job; Output: {appended, notes[], errors[]}|_run_note|
++"--job!~job id" "text...~note text" "root~override runtime root path"
++"dry~plan only, write nothing"
   sync|Sync Notion status from jobs; Output:
 +{checked[], planned[], applied[], skipped[], mismatches[], errors[]}|_run_task_sync|
 +"job~one job file to include" "root~override runtime root path"

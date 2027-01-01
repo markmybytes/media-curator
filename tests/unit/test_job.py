@@ -86,12 +86,25 @@ class TestSaveAndLoad:
         with pytest.raises(ValueError, match=key):
             job.save(tmp_path / "job.json", data)
 
-    @pytest.mark.parametrize("key", ["notes", "qbit_host_path", "cli_source_path"])
+    @pytest.mark.parametrize("key", ["qbit_host_path", "cli_source_path", "extra_key"])
     def test_load_rejects_unknown_key(self, tmp_path: Path, key: str) -> None:
         path = tmp_path / "job.json"
         path.write_text(json.dumps(_state(**{key: "hello"})), encoding="utf-8")
 
         with pytest.raises(ValueError, match=f"unknown keys: {key}"):
+            job.load(path)
+
+    def test_load_accepts_notes(self, tmp_path: Path) -> None:
+        path = tmp_path / "job.json"
+        path.write_text(json.dumps(_state(notes=["[2026-01-01] hello"])), encoding="utf-8")
+
+        assert job.load(path)["notes"] == ["[2026-01-01] hello"]
+
+    def test_load_rejects_non_list_notes(self, tmp_path: Path) -> None:
+        path = tmp_path / "job.json"
+        path.write_text(json.dumps(_state(notes="hello")), encoding="utf-8")
+
+        with pytest.raises(ValueError, match="Job notes must be a list of strings"):
             job.load(path)
 
     def test_load_rejects_unknown_stage(self, tmp_path: Path) -> None:
@@ -163,8 +176,8 @@ class TestUpdate:
         job.save(path, _state())
         before = path.read_text(encoding="utf-8")
 
-        with pytest.raises(ValueError, match="Cannot update job keys: notes"):
-            job.update(path, notes="hello")
+        with pytest.raises(ValueError, match="Cannot update job keys: qbit_host_path"):
+            job.update(path, qbit_host_path="hello")
 
         assert path.read_text(encoding="utf-8") == before
 

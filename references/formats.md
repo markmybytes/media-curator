@@ -213,6 +213,7 @@ verify_status
 nfo_status
 subtitle_status        # auxiliary only; written by `task subtitles`
 blockers
+notes                  # dated agent notes, appended by `task note`
 history                # CLI task ledger: entries {task, detail, outcome, ts}, cap 50
 last_host              # host that executed the last mutation
 last_op_ts             # UTC ISO timestamp of the last mutation
