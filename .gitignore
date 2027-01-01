@@ -38,3 +38,6 @@ dist/
 *.test
 __pycache__/
 *.pyc
+
+# Local reference tree (never committed)
+.python-reference/

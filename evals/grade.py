@@ -20,6 +20,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
@@ -29,17 +30,17 @@ EVALS = Path(__file__).resolve().parent / "evals.json"
 
 
 def _check(
-    assertion: dict[str, object],
-    entries: list[dict[str, object]],
+    assertion: dict[str, Any],
+    entries: list[dict[str, Any]],
     failures: list[str],
-    notes: list[dict[str, object]],
+    notes: list[dict[str, Any]],
     fixture: Path | None,
 ) -> None:
     kind = assertion["kind"]
     if kind == "valid":
         return
     if kind == "count":
-        expected = int(assertion["episodes"])  # type: ignore[arg-type]
+        expected = int(assertion["episodes"])
         if len(entries) != expected:
             failures.append(f"expected {expected} entries, got {len(entries)}")
         return
@@ -58,9 +59,13 @@ def _check(
             failures.append(f"placed: mapped file does not exist under fixture root: {file}")
         entry = matches[0]
         if entry.get("season") != assertion["season"]:
-            failures.append(f"placed: {file}: season {entry.get('season')} != {assertion['season']}")
+            failures.append(
+                f"placed: {file}: season {entry.get('season')} != {assertion['season']}"
+            )
         if entry.get("episode") != assertion["episode"]:
-            failures.append(f"placed: {file}: episode {entry.get('episode')} != {assertion['episode']}")
+            failures.append(
+                f"placed: {file}: episode {entry.get('episode')} != {assertion['episode']}"
+            )
         end = assertion.get("end")
         if end is not None and entry.get("episode_end") != end:
             failures.append(f"placed: {file}: episode_end {entry.get('episode_end')} != {end}")
@@ -71,7 +76,9 @@ def _check(
             failures.append(f"excluded: {file} must not be mapped, found: {hits}")
         return
     if kind == "flagged":
-        hit = any(file in str(n.get("file", "")) and str(n.get("reason", "")).strip() for n in notes)
+        hit = any(
+            file in str(n.get("file", "")) and str(n.get("reason", "")).strip() for n in notes
+        )
         if not hit:
             failures.append(f"flagged: {file} lacks a mapping-notes.json entry with a reason")
         return
@@ -82,8 +89,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="grade an episode-map.json against an eval")
     parser.add_argument("map", type=Path)
     parser.add_argument("eval_id")
-    parser.add_argument("--notes", type=Path, default=None, help="mapping-notes.json sidecar with approval flags")
-    parser.add_argument("--fixture", type=Path, default=None, help="staging root to verify every mapped file exists")
+    parser.add_argument(
+        "--notes", type=Path, default=None, help="mapping-notes.json sidecar with approval flags"
+    )
+    parser.add_argument(
+        "--fixture", type=Path, default=None, help="staging root to verify every mapped file exists"
+    )
     args = parser.parse_args()
 
     suite = json.loads(EVALS.read_text(encoding="utf-8"))
@@ -93,10 +104,18 @@ def main() -> int:
         return 2
 
     failures: list[str] = []
-    entries: list[dict[str, object]] = []
+    entries: list[dict[str, Any]] = []
     try:
         episode_map = load(args.map)
-        entries = [dict(file=e.file, season=e.season, episode=e.episode, episode_end=e.episode_end) for e in episode_map.episodes]
+        entries = [
+            {
+                "file": e.file,
+                "season": e.season,
+                "episode": e.episode,
+                "episode_end": e.episode_end,
+            }
+            for e in episode_map.episodes
+        ]
         if args.fixture is not None:
             missing = [e.file for e in episode_map.episodes if not (args.fixture / e.file).exists()]
             if missing:
@@ -104,7 +123,7 @@ def main() -> int:
     except (MappingError, OSError, json.JSONDecodeError) as exc:
         failures.append(f"map failed CLI validation: {exc}")
 
-    notes: list[dict[str, object]] = []
+    notes: list[dict[str, Any]] = []
     if any(a["kind"] == "flagged" for a in spec["assertions"]):  # type: ignore[index]
         if args.notes is None or not args.notes.is_file():
             failures.append("flagged assertions require --notes mapping-notes.json")
@@ -118,7 +137,7 @@ def main() -> int:
                 failures.append(f"cannot read notes: {exc}")
 
     for assertion in spec["assertions"]:
-        _check(assertion, entries, failures, notes, args.fixture)  # type: ignore[arg-type]
+        _check(assertion, entries, failures, notes, args.fixture)
 
     if failures:
         print("FAIL")

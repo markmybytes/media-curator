@@ -23,6 +23,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 EVALS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = EVALS_DIR.parent
@@ -30,7 +31,7 @@ KNOWN_KINDS = {"valid", "count", "placed", "excluded", "flagged", "season_only"}
 REQUIRED_KEYS = {"id", "prompt", "expected_output", "files", "assertions"}
 
 
-def load_suite() -> dict[str, object]:
+def load_suite() -> dict[str, Any]:
     return json.loads((EVALS_DIR / "evals.json").read_text(encoding="utf-8"))
 
 
@@ -63,7 +64,9 @@ def suite_problems() -> list[str]:
         provider = EVALS_DIR / "providers" / f"{eid}.tmdb.json"
         if not provider.is_file():
             problems.append(f"{eid}: provider artifact missing: {provider}")
-        if "providers/" not in str(spec.get("prompt", "")) and ".tmdb.json" not in str(spec.get("prompt", "")):
+        if "providers/" not in str(spec.get("prompt", "")) and ".tmdb.json" not in str(
+            spec.get("prompt", "")
+        ):
             problems.append(f"{eid}: prompt does not reference the provider artifact")
     duplicates = {i for i in ids if ids.count(i) > 1}
     if duplicates:
