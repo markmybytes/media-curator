@@ -153,6 +153,15 @@ Stage 3 approval row.
 | `deploy new` | Promote the candidate into the library | `BLOCK_CONFLICT` / `BLOCK_RENAME` | Destination conflict or rename failure — report and ask the user with paths. No Notion write |
 | `deploy replace` / `deploy merge` / `done` | Prepare merge or replacement after approval. Then `task sync` writes `Done` | `WAIT_REPLACE` / `DONE` / `POST_DONE` | Scope or target unapproved — ask. `Done` written. Optional scrape/Jellyfin finished |
 
+Values persist in the job across the chain: `task bind` records `source_path`,
+`staging_root`, `library_root`, `qbit_name`; `task organize` records
+`episode_map_path` and `candidate_root`; `task organize movie` records
+`folder_name`; deploy records `destination_root` or `target_root`. Later task
+commands default `--source-path`, `--staging-root`, `--mapping`,
+`--candidate-root`, `--folder-name`, and finalize paths from the job; explicit
+flags always override. `task bind` and `task deploy replace|merge` keep their
+target arguments explicit.
+
 Movies and series share one model: organize builds the candidate outside the library (`organize_output_root` or `movie_output_root`), and deploy promotes it. Judgement conditions live in `SKILL.md` and `analysis.md`. For a movie, `task verify movie <movie_output_root> --folder-name <movie folder>` verifies the candidate `<movie_output_root>/<movie-folder>` — the root plus the folder name.
 
 ## CLI response contract

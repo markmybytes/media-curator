@@ -110,11 +110,13 @@ _ALIASES = {
     "dry": "--dry-run:flag",
     "job": "--job:path",
     "job!": "--job:path!",
+    "mapping": "--mapping:path",
     "mapping!": "--mapping:path!",
     "live": "--live:flag",
 }
 _ARG_SPEC = re.compile(
-    r"^(?P<name>[^:=!]+)(?::(?P<kind>[a-z]+)(?:\((?P<choices>[^)]*)\))?)?(?P<req>!)?(?:=(?P<default>.*))?$"
+    r"^(?P<name>[^:=!?]+)(?::(?P<kind>[a-z]+)(?:\((?P<choices>[^)]*)\))?)?"
+    r"(?P<req>!)?(?P<opt>\?)?(?:=(?P<default>.*))?$"
 )
 
 
@@ -135,6 +137,8 @@ def _argument(token: str) -> tuple[tuple[str, ...], dict[str, Any]]:
             kwargs["type"] = _TYPES[other]
     if spec["req"] and name.startswith("-"):
         kwargs["required"] = True
+    if spec["opt"]:
+        kwargs["nargs"] = "?"
     if spec["default"] is not None:
         kwargs["default"] = spec["default"]
     return (name,), kwargs
@@ -214,6 +218,19 @@ def _record_history(job_path: Path, task: str, detail: str) -> None:
 def _guard_job(args: argparse.Namespace) -> tuple[Path, dict[str, Any]]:
     job_path: Path = args.job
     return job_path, job.guard_host(job_path)
+
+
+def _job_default(state: dict[str, Any], supplied: Any, flag: str, key: str) -> Any:
+    if supplied is not None:
+        return supplied
+    recorded = state.get(key)
+    if isinstance(recorded, str) and recorded.strip():
+        return recorded
+    raise ValueError(f"{flag} required: job {state.get('job_id')} has no {key} recorded")
+
+
+def _default_organize_root(state: dict[str, Any]) -> Path:
+    return Path(state["runtime_root"]) / ".media-curator" / "organized" / state["job_id"]
 
 
 def _finish_job(args, job_path, payload, errors, fields=None, task=None, detail=""):
@@ -576,26 +593,32 @@ def _run_task_sync(args: argparse.Namespace) -> int:
 
 
 def _subtitle_job(
-    args: argparse.Namespace, job_path: Path, result: MappedSubtitleResult, mapping: Path | None
+    args: argparse.Namespace,
+    job_path: Path,
+    result: MappedSubtitleResult,
+    mapping: Path | None,
+    detail: str,
 ) -> int:
     fields: dict[str, Any] = {"subtitle_status": "complete"}
     if mapping is not None:
         fields["episode_map_path"] = str(mapping.resolve())
     payload = _subtitles_payload(result)
-    detail = f"{args.staging_root} -> {args.candidate_root}"
     return _finish_job(
         args, job_path, payload, result.errors or result.unpaired, fields, "subtitles", detail
     )
 
 
 def _run_subtitles(args: argparse.Namespace) -> int:
-    job_path: Path = args.job
-    job.guard_host(job_path)
-    episode_map = load(args.mapping)
-    result = place_staged_subtitles(
-        args.staging_root, args.candidate_root, episode_map, dry_run=args.dry_run
+    job_path, state = _guard_job(args)
+    staging_root = Path(args.staging_root)
+    candidate_root = Path(
+        _job_default(state, args.candidate_root, "--candidate-root", "candidate_root")
     )
-    return _subtitle_job(args, job_path, result, args.mapping)
+    mapping = Path(_job_default(state, args.mapping, "--mapping", "episode_map_path"))
+    result = place_staged_subtitles(
+        staging_root, candidate_root, load(mapping), dry_run=args.dry_run
+    )
+    return _subtitle_job(args, job_path, result, mapping, f"{staging_root} -> {candidate_root}")
 
 
 def _run_split(args: argparse.Namespace) -> int:
@@ -625,26 +648,27 @@ def _run_subtitles_resolve(args: argparse.Namespace) -> int:
 
 
 def _run_subtitles_movie(args: argparse.Namespace) -> int:
-    job_path: Path = args.job
-    job.guard_host(job_path)
+    job_path, state = _guard_job(args)
+    folder_name = str(_job_default(state, args.folder_name, "--folder-name", "folder_name"))
     result = place_movie_subtitles(
-        args.staging_root, args.candidate_root, args.folder_name, dry_run=args.dry_run
+        args.staging_root, args.candidate_root, folder_name, dry_run=args.dry_run
     )
-    return _subtitle_job(args, job_path, result, None)
+    detail = f"{args.staging_root} -> {args.candidate_root}"
+    return _subtitle_job(args, job_path, result, None, detail)
 
 
 def _run_stage(args: argparse.Namespace) -> int:
     job_path, state = _guard_job(args)
-    job.ensure_root(state, "staging_root", args.staging_root)
-    result = stage_copy(
-        args.source_path, args.staging_root, dry_run=args.dry_run, job_path=job_path
-    )
+    source_path = Path(_job_default(state, args.source_path, "--source-path", "source_path"))
+    staging_root = Path(_job_default(state, args.staging_root, "--staging-root", "staging_root"))
+    job.ensure_root(state, "staging_root", staging_root)
+    result = stage_copy(source_path, staging_root, dry_run=args.dry_run, job_path=job_path)
     payload: dict[str, Any] = {
         "placed": _pairs(result.placed),
         "skipped": _pairs(result.skipped),
         "errors": result.errors,
     }
-    detail = f"{args.source_path} -> {args.staging_root}"
+    detail = f"{source_path} -> {staging_root}"
     return _finish_job(args, job_path, payload, result.errors, None, "stage", detail)
 
 
@@ -715,7 +739,10 @@ def _finish_deploy(
 def _run_promote(args: argparse.Namespace) -> int:
     job_path, state = _guard_job(args)
     _require_verified(state)
-    result = promote_candidate(args.candidate_root, args.destination_root, dry_run=args.dry_run)
+    candidate_root = Path(
+        _job_default(state, args.candidate_root, "--candidate-root", "candidate_root")
+    )
+    result = promote_candidate(candidate_root, args.destination_root, dry_run=args.dry_run)
     payload = {"destination": str(result.destination)}
     return _finish_deploy(
         args,
@@ -787,7 +814,13 @@ def _run_merge(args: argparse.Namespace) -> int:
 
 def _run_deploy_finalize(args: argparse.Namespace) -> int:
     job_path, state = _guard_job(args)
-    evidence = inspect_deploy_state(args.candidate_root, args.destination_root, job_data=state)
+    candidate_root = Path(
+        _job_default(state, args.candidate_root, "--candidate-root", "candidate_root")
+    )
+    destination_root = Path(
+        _job_default(state, args.destination_root, "--destination-root", "destination_root")
+    )
+    evidence = inspect_deploy_state(candidate_root, destination_root, job_data=state)
     gate_passed = (
         evidence["state"] in ("promoted", "promoted_pure_add", "promoted_unrecorded")
         and job.STAGE_RANKS[state["stage"]] >= job.STAGE_RANKS["verify"]
@@ -802,14 +835,14 @@ def _run_deploy_finalize(args: argparse.Namespace) -> int:
     if evidence["state"] == "promoted_unrecorded":
         job.update(
             job_path,
-            destination_root=str(args.destination_root),
+            destination_root=str(destination_root),
             stage=_stage_at_least(state["stage"], "done"),
         )
-        _record_history(job_path, "deploy_new", f"promoted into {args.destination_root}")
+        _record_history(job_path, "deploy_new", f"promoted into {destination_root}")
     else:
         job.set_stage(job_path, "done")
     payload["stage"] = "done"
-    _record_history(job_path, "deploy_finalize", f"finalized {args.destination_root}")
+    _record_history(job_path, "deploy_finalize", f"finalized {destination_root}")
     _emit_job(payload, job_path)
     return 0
 
@@ -837,9 +870,12 @@ def _run_inventory(args: argparse.Namespace) -> int:
 
 def _run_nfo(args: argparse.Namespace) -> int:
     job_path, state = _guard_job(args)
-    episode_map = load(args.mapping)
+    candidate_root = Path(
+        _job_default(state, args.candidate_root, "--candidate-root", "candidate_root")
+    )
+    mapping = Path(_job_default(state, args.mapping, "--mapping", "episode_map_path"))
     result = generate_mapped_episode_nfos(
-        args.candidate_root, episode_map, dry_run=args.dry_run, force=args.force
+        candidate_root, load(mapping), dry_run=args.dry_run, force=args.force
     )
     stale_verify = bool(result.created or result.updated) and state.get("verify_status") == "passed"
     payload: dict[str, Any] = {
@@ -854,11 +890,11 @@ def _run_nfo(args: argparse.Namespace) -> int:
             payload["planned"] = {"clear_verify_status": True}
     fields: dict[str, Any] = {
         "nfo_status": "complete",
-        "episode_map_path": str(args.mapping.resolve()),
+        "episode_map_path": str(mapping.resolve()),
     }
     if stale_verify:
         fields["verify_status"] = None
-    detail = f"{args.candidate_root} created={len(result.created)} updated={len(result.updated)}"
+    detail = f"{candidate_root} created={len(result.created)} updated={len(result.updated)}"
     return _finish_job(args, job_path, payload, result.errors, fields, "nfo", detail)
 
 
@@ -868,11 +904,13 @@ def _subtitle_state_payload(states: Sequence[tuple[Path, str]]) -> list[dict[str
 
 def _run_organize(args: argparse.Namespace) -> int:
     job_path, state = _guard_job(args)
-    episode_map = load(args.mapping)
+    staging_root = Path(_job_default(state, args.staging_root, "--staging-root", "staging_root"))
+    organize_root = Path(args.organize_root or _default_organize_root(state))
+    mapping = Path(_job_default(state, args.mapping, "--mapping", "episode_map_path"))
     result = organize_mapped_series(
-        args.staging_root,
-        args.organize_root,
-        episode_map,
+        staging_root,
+        organize_root,
+        load(mapping),
         dry_run=args.dry_run,
         transfer_mode=args.transfer,
         force_nfo=args.force_nfo,
@@ -896,23 +934,25 @@ def _run_organize(args: argparse.Namespace) -> int:
     }
     fields: dict[str, Any] = {
         "media_type": "劇集",
-        "episode_map_path": str(args.mapping.resolve()),
-        "organize_output_root": str(args.organize_root.resolve()),
+        "episode_map_path": str(mapping.resolve()),
+        "organize_output_root": str(organize_root.resolve()),
         "verify_status": None,
         "stage": _stage_at_least(state["stage"], "organize"),
     }
     if result.series_root is not None:
         fields["candidate_root"] = str(result.series_root)
     errors = result.errors or result.nfos.errors
-    detail = f"{args.staging_root} -> {result.series_root or args.organize_root}"
+    detail = f"{staging_root} -> {result.series_root or organize_root}"
     return _finish_job(args, job_path, payload, errors, fields, "organize", detail)
 
 
 def _run_organize_movie(args: argparse.Namespace) -> int:
     job_path, state = _guard_job(args)
+    staging_root = Path(_job_default(state, args.staging_root, "--staging-root", "staging_root"))
+    output_root = Path(args.candidate_root or _default_organize_root(state))
     result = organize_movie(
-        args.staging_root,
-        args.candidate_root,
+        staging_root,
+        output_root,
         args.folder_name,
         dry_run=args.dry_run,
         main_video=args.main_video,
@@ -942,7 +982,7 @@ def _run_organize_movie(args: argparse.Namespace) -> int:
         fields["candidate_root"] = str(result.movie_root)
     # Collision losers are skipped and reported, never failures.
     errors = result.errors or result.subtitle_errors or result.subtitles_unpaired
-    detail = f"{args.staging_root} -> {result.movie_root or args.candidate_root}"
+    detail = f"{staging_root} -> {result.movie_root or output_root}"
     return _finish_job(args, job_path, payload, errors, fields, "organize", detail)
 
 
@@ -952,9 +992,13 @@ def _verify_fields(state: dict[str, Any]) -> dict[str, Any]:
 
 def _run_verify(args: argparse.Namespace) -> int:
     job_path, state = _guard_job(args)
-    result = verify_mapped_library(args.candidate_root, load(args.mapping))
+    candidate_root = Path(
+        _job_default(state, args.candidate_root, "--candidate-root", "candidate_root")
+    )
+    mapping = Path(_job_default(state, args.mapping, "--mapping", "episode_map_path"))
+    result = verify_mapped_library(candidate_root, load(mapping))
     payload = {"checked": result.checked, "errors": result.errors}
-    detail = f"{args.candidate_root} checked={len(result.checked)}"
+    detail = f"{candidate_root} checked={len(result.checked)}"
     return _finish_job(
         args, job_path, payload, result.errors, _verify_fields(state), "verify", detail
     )
@@ -962,72 +1006,159 @@ def _run_verify(args: argparse.Namespace) -> int:
 
 def _run_verify_movie(args: argparse.Namespace) -> int:
     job_path, state = _guard_job(args)
-    result = verify_movie(args.candidate_root, args.folder_name)
+    folder_name = str(_job_default(state, args.folder_name, "--folder-name", "folder_name"))
+    result = verify_movie(args.candidate_root, folder_name)
     payload = {"checked": result.checked, "errors": result.errors}
-    movie_dir = args.candidate_root.resolve() / args.folder_name
+    movie_dir = args.candidate_root.resolve() / folder_name
     return _finish_job(
         args, job_path, payload, result.errors, _verify_fields(state), "verify", str(movie_dir)
     )
 
 
 _COMMAND_SPEC = """
-preflight|Check host runtime setup (read-only)|_run_preflight|root live
-status|Show job and source status|_run_status|job root "--stage~filter jobs by stage"
-+--notion-status --qbit-state --source:enum(all,notion,qbittorrent,job)=all --limit:posint
-+"--full:flag~include full job records"
-init|Set up and verify the workspace environment|_run_init|root live
-+--qbit-mount:npath --qbit-root:qpath
-
-inventory|List files and detected roles|_run_inventory|path:path
-diff|Diff two directory trees as JSON|_run_diff|a_root:path b_root:path
-probe|Probe a media file|_run_probe|file:path
+preflight|Check host runtime setup (read-only); Output:
++{state, message, config, capabilities, errors[]}|_run_preflight|
++"root~override runtime root path" "live~ping Notion and qBittorrent live"
+status|Show job and source status; Output:
++{notion_rows[], torrents[], jobs[], mismatches[], unmatched_notion[], unmatched_torrents[],
++counts{}, limited, warnings[], errors[]}|_run_status|
++"job~read status for one job file" "root~override runtime root path"
++"--stage~filter jobs by stage" "--notion-status~filter Notion rows by status"
++"--qbit-state~filter torrents by state"
++"--source:enum(all,notion,qbittorrent,job)=all~select sources to query"
++"--limit:posint~cap each returned list"
++"--full:flag~include full job records and history"
+init|Set up and verify the workspace; Output:
++{runtime_root, layout, checks[], errors[]}|_run_init|
++"root~override runtime root path" "live~ping Notion and qBittorrent live"
++"--qbit-mount:npath~this host's mount of qbit_root"
++"--qbit-root:qpath~qBittorrent-side download root"
+inventory|List files and detected roles; Output: {root, files[]}|_run_inventory|
++"path:path~directory to inventory"
+diff|Diff two directory trees as JSON; Output: {files[], verdict, errors[]}|_run_diff|
++"a_root:path~first directory root" "b_root:path~second directory root"
+probe|Probe a media file; Output:
++{runtime_seconds, width, height, video_codec, audio_streams[],
++subtitle_stream_count, errors[]}|_run_probe|"file:path~media file to probe"
 qbittorrent|qBittorrent source commands
-  list|List torrents as JSON|_run_qbit_list|"--hash:append~filter by torrent info-hash, repeatable"
-+--complete:flag --limit:posint
-  export|Export a .torrent file|_run_qbit_export|hash destination:path --archive-dir:path dry
-  files|List a torrent's files as JSON|_run_qbit_files|hash
+  list|List torrents as JSON; Output:
++{torrents[], counts{}, limited, errors[]}|_run_qbit_list|
++"--hash:append~filter by torrent info-hash, repeatable"
++"--complete:flag~only complete torrents" "--limit:posint~cap returned torrents"
+  export|Export a .torrent file; Output:
++{exported, archived?, hash?, planned?, dry_run?, errors[]}|_run_qbit_export|
++"hash~torrent info-hash" "destination:path~output .torrent path"
++"--archive-dir:path~also archive under this directory" "dry~plan only, write nothing"
+  files|List a torrent's files as JSON; Output:
++{hash, files[], summary{}, errors[]}|_run_qbit_files|"hash~torrent info-hash"
 notion|Notion source commands
-  list|List Notion rows as JSON|_run_notion_list|--status --destination:nonempty --limit:posint
-  set-status|Set the Status select property|_run_notion_set_status|page_id
-+status:enum(Downloading,Organizing,Blocked) dry
-  row-create|Create a data source row (Status defaults to Todo)|_run_notion_row_create|
-+--title! --destination:nonempty! --season:int --year:int --tmdb-id:int dry
+  list|List Notion rows as JSON; Output: {rows[], limited, errors[]}|_run_notion_list|
++"--status~filter rows by Status value"
++"--destination:nonempty~filter rows by Destination value"
++"--limit:posint~cap returned rows"
+  set-status|Set the Status select property; Output:
++{page_id, status, updated?, planned?, dry_run?, errors[]}|_run_notion_set_status|
++"page_id~Notion page id"
++"status:enum(Downloading,Organizing,Blocked)~status value to write"
++"dry~plan only, write nothing"
+  row-create|Create a data source row (Status defaults to Todo); Output:
++{page_id, url?, planned?, dry_run?, errors[]}|_run_notion_row_create|
++"--title!~row Name title" "--destination:nonempty!~Destination select value"
++"--season:int~season number for series" "--year:int~Release Year number"
++"--tmdb-id:int~TMDB show or movie id" "dry~plan only, write nothing"
 task|Curation task steps
-  sync|Sync Notion status from jobs|_run_task_sync|job root dry
-  stage|Copy qBit content to media staging|_run_stage|--source-path:path! --staging-root:path!
-+job! dry
-  bind|Bind a job to its sources and roots|_run_bind|--notion-page! --qbit-hash! root!
-+--staging-root:path --library-root:path! --qbit-name --source-path --tmdb-id:int
-+--job-suffix:jobsuffix job dry
-  nfo|Generate NFO files from an episode map|_run_nfo|candidate_root:path mapping! job! dry
-+--force:flag
-  split|Split a multi-item staging root|_run_split|staging_root:path --plan:path!
-+--copy:flag dry
+  sync|Sync Notion status from jobs; Output:
++{checked[], planned[], applied[], skipped[], mismatches[], errors[]}|_run_task_sync|
++"job~one job file to include" "root~override runtime root path"
++"dry~plan only, write nothing"
+  stage|Copy qBit content to media staging; Output:
++{placed[], skipped[], errors[]}|_run_stage|
++"--source-path:path~release path on this host, defaults from job"
++"--staging-root:path~media staging root, defaults from job"
++"job!~job file to update" "dry~plan only, copy nothing"
+  bind|Bind a job to its sources and roots; Output:
++{job fields..., job_path, dry_run, errors[]}|_run_bind|
++"--notion-page!~Notion row page id" "--qbit-hash!~torrent info-hash"
++"root!~runtime root path"
++"--staging-root:path~staging root, defaults under runtime root"
++"--library-root:path!~library root directory" "--qbit-name~torrent name for history"
++"--source-path~release path on this host" "--tmdb-id:int~TMDB show or movie id"
++"--job-suffix:jobsuffix~suffix for multi-item job ids" "job~explicit job file path"
++"dry~plan only, write nothing"
+  nfo|Generate NFO files from an episode map; Output:
++{created[], updated[], skipped[], messages[], planned?, errors[]}|_run_nfo|
++"candidate_root:path?~candidate root, defaults from job"
++"mapping~episode map JSON, defaults from job" "job!~job file to update"
++"dry~plan only, write nothing" "--force:flag~rewrite existing NFO files"
+  split|Split a multi-item staging root; Output: {items[], planned, errors[]}|_run_split|
++"staging_root:path~staging root to split" "--plan:path!~split plan JSON path"
++"--copy:flag~copy instead of moving" "dry~plan only, move nothing"
   organize|Build a candidate release layout
-    series|Place mapped episodes|_run_organize|staging_root:path organize_root:path
-+mapping! job! dry --force-nfo:flag --no-nfo:flag --transfer:enum(move,copy)=move
-    movie|Place one movie release|_run_organize_movie|staging_root:path candidate_root:path
-+--folder-name! job! --main-video dry
+    series|Place mapped episodes; Output:
++{files_placed[], already_placed[], subtitles{}, subtitle_states[], extras[],
++nfos{}, errors[]}|_run_organize|
++"staging_root:path?~staging root, defaults from job"
++"organize_root:path?~output root, defaults under runtime root"
++"mapping~episode map JSON, defaults from job" "job!~job file to update"
++"dry~plan only, move nothing" "--force-nfo:flag~rewrite existing NFO files"
++"--no-nfo:flag~skip NFO generation"
++"--transfer:enum(move,copy)=move~how to place files"
+    movie|Place one movie release; Output:
++{files_placed[], extras[], subtitles{}, subtitle_states[], skipped[],
++errors[]}|_run_organize_movie|"staging_root:path?~staging root, defaults from job"
++"candidate_root:path?~output root, defaults under runtime root"
++"--folder-name!~movie folder name under the output root"
++"job!~job file to update" "--main-video~main video filename when several exist"
++"dry~plan only, move nothing"
   subtitles|Place staged subtitle sidecars
-    series|Place staged series subtitle sidecars|_run_subtitles|staging_root:path
-+candidate_root:path mapping! job! dry
-    movie|Place staged movie subtitle sidecars|_run_subtitles_movie|staging_root:path
-+candidate_root:path --folder-name! job! dry
-    resolve|Apply a subtitle rename plan under staging|_run_subtitles_resolve|staging_root:path
-+--plan:path! dry
+    series|Place staged series subtitle sidecars; Output:
++{placed[], skipped[], unpaired[], subtitle_collisions[], errors[]}|_run_subtitles|
++"staging_root:path~staging root holding subtitles"
++"candidate_root:path?~candidate root, defaults from job"
++"mapping~episode map JSON, defaults from job" "job!~job file to update"
++"dry~plan only, move nothing"
+    movie|Place staged movie subtitle sidecars; Output:
++{placed[], skipped[], unpaired[], subtitle_collisions[], errors[]}|_run_subtitles_movie|
++"staging_root:path~staging root holding subtitles"
++"candidate_root:path~candidate root holding movie folder"
++"--folder-name~movie folder name, defaults from job"
++"job!~job file to update" "dry~plan only, move nothing"
+    resolve|Apply a subtitle rename plan under staging; Output:
++{renamed[], planned, errors[]}|_run_subtitles_resolve|
++"staging_root:path~staging root holding subtitles"
++"--plan:path!~rename plan JSON path" "dry~plan only, rename nothing"
   verify|Verify candidate contents
-    series|Verify mapped paths and NFO contents|_run_verify|candidate_root:path mapping! job!
-    movie|Verify one organized movie|_run_verify_movie|candidate_root:path
-+--folder-name! job!
+    series|Verify mapped paths and NFO contents; Output: {checked[], errors[]}|_run_verify|
++"candidate_root:path?~candidate root, defaults from job"
++"mapping~episode map JSON, defaults from job" "job!~job file to update"
+    movie|Verify one organized movie; Output: {checked[], errors[]}|_run_verify_movie|
++"candidate_root:path~candidate root holding movie folder"
++"--folder-name~movie folder name, defaults from job" "job!~job file to update"
   deploy|Publish a candidate
-    new|Move a new candidate into a library|_run_promote|--candidate-root:path!
-+--destination-root:path! job! dry
-    replace|Replace an existing show or season|_run_replace|--candidate-root:path!
-+--target-root:path! --scope:enum(series,season)! --season:int --delete:flag job! dry
-    merge|Merge missing season files into an existing show|_run_merge|--candidate-root:path!
-+--target-root:path! --season:int! job! dry
-    finalize|Finalize a completed deploy|_run_deploy_finalize|job!
-+--candidate-root:path! --destination-root:path! dry
+    new|Move a new candidate into a library; Output:
++{destination, errors[]}|_run_promote|
++"--candidate-root:path~candidate root, defaults from job"
++"--destination-root:path!~final library path, must not exist"
++"job!~job file to update" "dry~plan only, move nothing"
+    replace|Replace an existing show or season; Output:
++{inherited[], backup, destination, missing_files[], notes[], stays_in_place[],
++errors[]}|_run_replace|
++"--candidate-root:path!~candidate root" "--target-root:path!~existing library show folder"
++"--scope:enum(series,season)!~replacement scope"
++"--season:int~season number for season scope"
++"--delete:flag~permit replacing when candidate lacks target files"
++"job!~job file to update" "dry~plan only, move nothing"
+    merge|Merge missing season files into an existing show; Output:
++{destination, counts{move,skip_same_size,collision}, moves[], skipped_same_size[],
++collision_paths[], notes[], errors[]}|_run_merge|
++"--candidate-root:path!~candidate root" "--target-root:path!~existing library show folder"
++"--season:int!~season number to merge" "job!~job file to update"
++"dry~plan only, move nothing"
+    finalize|Finalize a completed deploy; Output:
++{state, gate_passed, planned?, stage?, dry_run, errors[]}|_run_deploy_finalize|
++"job!~job file to update" "--candidate-root:path~candidate root, defaults from job"
++"--destination-root:path~promoted library path, defaults from job"
++"dry~plan only, write nothing"
 """
 
 

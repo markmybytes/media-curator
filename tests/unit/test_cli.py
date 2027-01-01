@@ -942,3 +942,336 @@ def test_deploy_finalize_all_states(tmp_path: Path, capsys: pytest.CaptureFixtur
     neither_job = _job_file(neither, stage="verify", verify_status="passed")
     assert main(_finalize_argv(neither_job, neither / "candidate", neither / "destination")) == 1
     assert json.loads(capsys.readouterr().out)["state"] == "ambiguous"
+
+
+# --- job-derived defaults ----------------------------------------------------
+
+
+def test_task_stage_defaults_from_job_and_explicit_override(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source = tmp_path / "download"
+    source.mkdir()
+    (source / "episode.mkv").write_bytes(b"video")
+    staging = tmp_path / "staging"
+    job_path = _job_file(tmp_path, source_path=str(source), staging_root=str(staging))
+
+    assert main(["task", "stage", "--job", str(job_path), "--dry-run"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["placed"] == [
+        {"source": str(source / "episode.mkv"), "destination": str(staging / "episode.mkv")}
+    ]
+
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "chosen.mkv").write_bytes(b"video")
+    assert (
+        main(
+            [
+                "task",
+                "stage",
+                "--source-path",
+                str(other),
+                "--job",
+                str(job_path),
+                "--dry-run",
+            ]
+        )
+        == 0
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["placed"][0]["source"] == str(other / "chosen.mkv")
+
+    missing_job = _job_file(tmp_path / "missing", staging_root=str(staging))
+    assert main(["task", "stage", "--job", str(missing_job), "--dry-run"]) == 1
+    errors = json.loads(capsys.readouterr().out)["errors"]
+    assert errors == ["--source-path required: job job-1 has no source_path recorded"]
+
+
+def test_task_nfo_defaults_mapping_and_candidate_from_job(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    candidate = tmp_path / "candidate"
+    candidate.mkdir()
+    (candidate / "Show - 01.mkv").write_bytes(b"video")
+    mapping = _mapping(tmp_path)
+    job_path = _job_file(
+        tmp_path,
+        candidate_root=str(candidate),
+        episode_map_path=str(mapping),
+    )
+
+    assert main(["task", "nfo", "--job", str(job_path), "--dry-run"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["created"] == [str(candidate / "Show - 01.nfo")]
+
+    no_mapping = _job_file(tmp_path / "no-map", candidate_root=str(candidate))
+    assert main(["task", "nfo", "--job", str(no_mapping), "--dry-run"]) == 1
+    assert json.loads(capsys.readouterr().out)["errors"] == [
+        "--mapping required: job job-1 has no episode_map_path recorded"
+    ]
+
+    no_candidate = _job_file(tmp_path / "no-candidate", episode_map_path=str(mapping))
+    assert main(["task", "nfo", "--job", str(no_candidate), "--dry-run"]) == 1
+    assert json.loads(capsys.readouterr().out)["errors"] == [
+        "--candidate-root required: job job-1 has no candidate_root recorded"
+    ]
+
+
+def test_task_verify_series_defaults_from_job(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    candidate = tmp_path / "candidate"
+    season = candidate / "Season 01"
+    season.mkdir(parents=True)
+    (season / "Show - 01.mkv").write_bytes(b"video")
+    (season / "Show - 01.nfo").write_text(
+        "<episodedetails><title>Episode 1</title><season>1</season>"
+        "<episode>1</episode></episodedetails>",
+        encoding="utf-8",
+    )
+    mapping = _mapping(tmp_path)
+    job_path = _job_file(
+        tmp_path,
+        stage="organize",
+        candidate_root=str(candidate),
+        episode_map_path=str(mapping),
+    )
+
+    assert main(["task", "verify", "series", "--job", str(job_path)]) == 0
+    assert json.loads(capsys.readouterr().out)["errors"] == []
+
+    no_candidate = _job_file(tmp_path / "no-candidate", episode_map_path=str(mapping))
+    assert main(["task", "verify", "series", "--job", str(no_candidate)]) == 1
+    assert json.loads(capsys.readouterr().out)["errors"] == [
+        "--candidate-root required: job job-1 has no candidate_root recorded"
+    ]
+
+
+def test_task_verify_movie_and_subtitles_movie_default_folder_name(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = tmp_path / "library"
+    movie = library / "Movie (2026)"
+    movie.mkdir(parents=True)
+    (movie / "Movie.mkv").write_bytes(b"video")
+    folder_job = _job_file(tmp_path, stage="organize", folder_name="Movie (2026)")
+
+    assert (
+        main(
+            [
+                "task",
+                "verify",
+                "movie",
+                str(library),
+                "--job",
+                str(folder_job),
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["errors"] == []
+
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    (staging / "Movie.en.zh.srt").write_bytes(b"subtitle")
+    assert (
+        main(
+            [
+                "task",
+                "subtitles",
+                "movie",
+                str(staging),
+                str(library),
+                "--job",
+                str(folder_job),
+                "--dry-run",
+            ]
+        )
+        == 0
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["placed"][0]["destination"] == str(movie / "Movie.en.srt")
+
+    no_folder = _job_file(tmp_path / "no-folder", stage="organize")
+    assert (
+        main(
+            [
+                "task",
+                "verify",
+                "movie",
+                str(library),
+                "--job",
+                str(no_folder),
+            ]
+        )
+        == 1
+    )
+    assert json.loads(capsys.readouterr().out)["errors"] == [
+        "--folder-name required: job job-1 has no folder_name recorded"
+    ]
+
+
+def test_task_subtitles_series_defaults_from_job(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    (staging / "Show - 01.mkv").write_bytes(b"video")
+    (staging / "Show - 01.cht.srt").write_bytes(b"subtitle")
+    candidate = tmp_path / "candidate"
+    mapping = _mapping(tmp_path)
+    job_path = _job_file(
+        tmp_path,
+        candidate_root=str(candidate),
+        episode_map_path=str(mapping),
+    )
+
+    assert (
+        main(
+            [
+                "task",
+                "subtitles",
+                "series",
+                str(staging),
+                "--job",
+                str(job_path),
+                "--dry-run",
+            ]
+        )
+        == 0
+    )
+    payload = json.loads(capsys.readouterr().out)
+    dest = candidate / "Show" / "Season 01" / "Show - 01.zh-hant.srt"
+    assert payload["placed"] == [
+        {"source": str(staging / "Show - 01.cht.srt"), "destination": str(dest)}
+    ]
+
+
+def test_task_organize_defaults_staging_and_output_root(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    runtime = tmp_path / "runtime"
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    (staging / "Show - 01.mkv").write_bytes(b"video")
+    mapping = _mapping(tmp_path)
+    series_job = _job_file(
+        tmp_path,
+        staging_root=str(staging),
+        runtime_root=str(runtime),
+        job_id="job-1",
+        episode_map_path=str(mapping),
+    )
+
+    assert main(["task", "organize", "series", "--job", str(series_job), "--dry-run"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    series_dest = (
+        runtime / ".media-curator" / "organized" / "job-1" / "Show" / "Season 01" / "Show - 01.mkv"
+    )
+    assert payload["files_placed"][0]["destination"] == str(series_dest)
+
+    movie_staging = tmp_path / "movie-staging"
+    movie_staging.mkdir()
+    (movie_staging / "Movie.mkv").write_bytes(b"video")
+    movie_job = _job_file(
+        tmp_path / "movie",
+        staging_root=str(movie_staging),
+        runtime_root=str(runtime),
+        job_id="job-1",
+    )
+    assert (
+        main(
+            [
+                "task",
+                "organize",
+                "movie",
+                "--folder-name",
+                "Movie (2026)",
+                "--job",
+                str(movie_job),
+                "--dry-run",
+            ]
+        )
+        == 0
+    )
+    payload = json.loads(capsys.readouterr().out)
+    movie_dest = runtime / ".media-curator" / "organized" / "job-1" / "Movie (2026)" / "Movie.mkv"
+    assert payload["files_placed"][0]["destination"] == str(movie_dest)
+
+
+def test_task_deploy_new_and_finalize_defaults_from_job(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    candidate = tmp_path / "candidate"
+    candidate.mkdir()
+    (candidate / "Show - 01.mkv").write_bytes(b"video")
+    destination = tmp_path / "library" / "Show"
+    new_job = _job_file(
+        tmp_path,
+        stage="verify",
+        verify_status="passed",
+        candidate_root=str(candidate),
+    )
+    assert (
+        main(
+            [
+                "task",
+                "deploy",
+                "new",
+                "--destination-root",
+                str(destination),
+                "--job",
+                str(new_job),
+                "--dry-run",
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["destination"] == str(destination)
+
+    no_candidate = _job_file(tmp_path / "no-candidate", stage="verify", verify_status="passed")
+    assert (
+        main(
+            [
+                "task",
+                "deploy",
+                "new",
+                "--destination-root",
+                str(destination),
+                "--job",
+                str(no_candidate),
+                "--dry-run",
+            ]
+        )
+        == 1
+    )
+    assert json.loads(capsys.readouterr().out)["errors"] == [
+        "--candidate-root required: job job-1 has no candidate_root recorded"
+    ]
+
+    promoted = tmp_path / "promoted"
+    promoted_dest = promoted / "destination"
+    promoted_dest.mkdir(parents=True)
+    finalize_job = _job_file(
+        promoted,
+        stage="verify",
+        verify_status="passed",
+        candidate_root=str(promoted / "candidate"),
+        destination_root=str(promoted_dest),
+    )
+    assert main(["task", "deploy", "finalize", "--job", str(finalize_job)]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["state"] in ("promoted", "promoted_unrecorded")
+    assert _state(finalize_job)["stage"] == "done"
+
+    no_dest = _job_file(
+        tmp_path / "no-dest",
+        stage="verify",
+        verify_status="passed",
+        candidate_root=str(candidate),
+    )
+    assert main(["task", "deploy", "finalize", "--job", str(no_dest)]) == 1
+    assert json.loads(capsys.readouterr().out)["errors"] == [
+        "--destination-root required: job job-1 has no destination_root recorded"
+    ]

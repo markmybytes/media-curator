@@ -157,11 +157,11 @@ filesystem-mutating command takes `--dry-run`.
 ```bash
 preflight [--live]
 init --runtime-root <runtime-root> [--live]
-status --notion-status <status> --qbit-state <state> --source all|notion|qbittorrent|job
-qbittorrent list --complete
+status [--source all|notion|qbittorrent|job] [--limit N] [--full]
+qbittorrent list [--complete] [--hash <hash>] [--limit N]
 qbittorrent export <hash> release.torrent --dry-run [--archive-dir <dir>]
 qbittorrent files <hash>
-notion list --status Todo --destination <value>
+notion list [--status Todo] [--destination <value>] [--limit N]
 notion set-status <page-id> Downloading|Organizing --dry-run
 notion row-create --title <t> --destination <value> [--season N] [--year N] [--tmdb-id N] --dry-run
 inventory <path>
@@ -172,32 +172,30 @@ task bind --runtime-root <runtime-root> --library-root <library-root> \
   --qbit-name <torrent-name> [--staging-root <staging-root>] \
   [--job-suffix <slug>] --job <job.json> --dry-run
 task sync --job <job.json> --dry-run
-task stage --source-path <source-path> --staging-root <staging-root> \
-  --job <job.json> --dry-run
+task stage --job <job.json> --dry-run
 task split <staging_root> --plan <split-plan.json> [--copy] --dry-run
-task organize series <staging_root> <organize_output_root> \
-  --mapping <episode-map.json> [--transfer move|copy] [--force-nfo] [--no-nfo] \
-  --job <job.json> --dry-run
-task organize movie <staging_root> <movie_output_root> \
-  --folder-name <movie-folder> [--main-video <name>] --job <job.json> --dry-run
-task nfo <candidate_root> --mapping <episode-map.json> --job <job.json> \
-  [--force] --dry-run
-task verify series <candidate_root> --mapping <episode-map.json> --job <job.json>
-task verify movie <movie_output_root> --folder-name <movie-folder> --job <job.json>
-task subtitles series <staging_root> <candidate_root> \
-  --mapping <episode-map.json> --job <job.json> --dry-run
-task subtitles movie <staging_root> <candidate_root> \
-  --folder-name <movie-folder> --job <job.json> --dry-run
+task organize series --job <job.json> --dry-run
+task organize movie --folder-name <movie-folder> --job <job.json> --dry-run
+task nfo --job <job.json> --dry-run
+task verify series --job <job.json>
+task verify movie <movie_output_root> --job <job.json>
+task subtitles series <staging_root> --job <job.json> --dry-run
+task subtitles movie <staging_root> <candidate_root> --job <job.json> --dry-run
 task subtitles resolve <staging_root> --plan <rename-plan.json> --dry-run
-task deploy new --candidate-root <item> --destination-root <library-target> \
-  --job <job.json> --dry-run
+task deploy new --destination-root <library-target> --job <job.json> --dry-run
 task deploy replace --candidate-root <item> --target-root <existing-show> \
   --scope season --season <n> --job <job.json> [--delete] --dry-run
 task deploy merge --candidate-root <item> --target-root <existing-show> \
   --season <n> --job <job.json> --dry-run
-task deploy finalize --job <job.json> --candidate-root <item> \
-  --destination-root <library-target> --dry-run
+task deploy finalize --job <job.json> --dry-run
 ```
+
+Short forms rely on values persisted in the job at bind and organize time:
+`--source-path`, `--staging-root`, `--mapping`, `--candidate-root`,
+`--folder-name`, `--destination-root`. Pass the flag or positional to
+override. `task organize` defaults its output root to
+`<runtime_root>/.media-curator/organized/<job_id>/`. `task bind` stays fully
+explicit.
 
 Command facts the help does not carry:
 
