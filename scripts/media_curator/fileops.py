@@ -91,34 +91,32 @@ class FileOps:
             self._log(f"[SKIP] Exists: {dst}")
             return
 
-        if self.transfer_mode == "hardlink":
-            self._log(f"[HARDLINK] {src} -> {dst}")
-            if not self.dry:
-                os.link(source, destination)
-            return
-
-        if self.transfer_mode == "copy":
-            needed = source.stat().st_size
-            anchor = destination.parent
-            while not anchor.exists() and anchor.parent != anchor:
-                anchor = anchor.parent
-            free = shutil.disk_usage(anchor).free
-            if free < needed:
-                raise OSError(
-                    f"Insufficient disk space for copy {src} -> {dst}: "
-                    f"need {needed} bytes, {free} free"
-                )
-            self._log(f"[COPY] {src} -> {dst}")
-            if not self.dry:
-                shutil.copy2(source, destination)
-                if destination.stat().st_size != source.stat().st_size:
-                    destination.unlink(missing_ok=True)
-                    raise OSError(f"Copy size mismatch: {src} -> {dst}")
-            return
-
-        self._log(f"[MOVE] {src} -> {dst}")
-        if not self.dry:
-            shutil.move(str(source), str(destination))
+        match self.transfer_mode:
+            case "hardlink":
+                self._log(f"[HARDLINK] {src} -> {dst}")
+                if not self.dry:
+                    os.link(source, destination)
+            case "copy":
+                needed = source.stat().st_size
+                anchor = destination.parent
+                while not anchor.exists() and anchor.parent != anchor:
+                    anchor = anchor.parent
+                free = shutil.disk_usage(anchor).free
+                if free < needed:
+                    raise OSError(
+                        f"Insufficient disk space for copy {src} -> {dst}: "
+                        f"need {needed} bytes, {free} free"
+                    )
+                self._log(f"[COPY] {src} -> {dst}")
+                if not self.dry:
+                    shutil.copy2(source, destination)
+                    if destination.stat().st_size != source.stat().st_size:
+                        destination.unlink(missing_ok=True)
+                        raise OSError(f"Copy size mismatch: {src} -> {dst}")
+            case _:
+                self._log(f"[MOVE] {src} -> {dst}")
+                if not self.dry:
+                    shutil.move(str(source), str(destination))
 
     def rename_file(self, src: Path, dst: Path) -> None:
         """Rename a file, skipping an existing destination."""

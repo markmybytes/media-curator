@@ -130,24 +130,26 @@ _ARG_SPEC = re.compile(
 
 
 def _argument(token: str) -> tuple[tuple[str, ...], dict[str, Any]]:
-    match = _ARG_SPEC.fullmatch(_ALIASES.get(token, token))
-    assert match is not None, token
-    name, kind = match["name"], match["kind"]
+    spec = _ARG_SPEC.fullmatch(_ALIASES.get(token, token))
+    assert spec is not None, token
+    name, kind = spec["name"], spec["kind"]
     kwargs: dict[str, Any] = {"help": ""}
-    if kind == "flag":
-        kwargs["action"] = "store_true"
-    elif kind == "append":
-        kwargs.update(action="append", default=[])
-    elif kind == "enum":
-        kwargs["choices"] = tuple(match["choices"].split(","))
-    elif kind is not None:
-        kwargs["type"] = _TYPES[kind]
-        if kind == "frames":
+    match kind:
+        case "flag":
+            kwargs["action"] = "store_true"
+        case "append":
+            kwargs.update(action="append", default=[])
+        case "enum":
+            kwargs["choices"] = tuple(spec["choices"].split(","))
+        case "frames":
+            kwargs["type"] = _TYPES["frames"]
             kwargs["default"] = _frame_positions("25,50,75")
-    if match["req"] and name.startswith("-"):
+        case str() as other:
+            kwargs["type"] = _TYPES[other]
+    if spec["req"] and name.startswith("-"):
         kwargs["required"] = True
-    if match["default"] is not None:
-        kwargs["default"] = match["default"]
+    if spec["default"] is not None:
+        kwargs["default"] = spec["default"]
     return (name,), kwargs
 
 
@@ -1033,14 +1035,15 @@ def _command_entries() -> tuple[Entry, ...]:
         while stack[-1][0] >= indent:
             stack.pop()
         parts = text.split("|")
-        if len(parts) == 4 and parts[2]:
-            args = tuple(map(_argument, parts[3].split()))
-            stack[-1][1].append((parts[0], parts[1], globals()[parts[2]], args))
-            continue
-        children: list[Entry] = []
-        dest = "action" if len(stack) == 1 else "kind"
-        stack[-1][1].append((parts[0], parts[1], dest, children))
-        stack.append((indent, children))
+        match parts:
+            case [name, help_text, handler, arg_spec] if handler:
+                args = tuple(map(_argument, arg_spec.split()))
+                stack[-1][1].append((name, help_text, globals()[handler], args))
+            case [name, help_text, *_]:
+                children: list[Entry] = []
+                dest = "action" if len(stack) == 1 else "kind"
+                stack[-1][1].append((name, help_text, dest, children))
+                stack.append((indent, children))
     return tuple(root)
 
 

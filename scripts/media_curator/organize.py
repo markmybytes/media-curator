@@ -325,12 +325,13 @@ def subtitle_state_label(probe: Path, *, has_sidecar: bool) -> str:
         track = subtitle_track_state(probe)
     except Exception:
         return "uninferable"
-    if track.state == "inferred":
-        return "inferred"
-    count = _embedded_count(track.reason) if track.state == "verified" else None
-    if count is None:
-        return "uninferable"
-    return "verified" if count > 0 else "absent"
+    match track.state:
+        case "inferred":
+            return "inferred"
+        case "verified" if (count := _embedded_count(track.reason)) is not None:
+            return "verified" if count > 0 else "absent"
+        case _:
+            return "uninferable"
 
 
 @dataclass(frozen=True)
@@ -384,31 +385,35 @@ def organize_movie(
     if not videos:
         return _movie_error(["Expected exactly one video, no main video found"])
     extra_videos: list[Path] = []
-    if len(videos) == 1:
-        video = videos[0]
-    else:
-        matches = [path for path in videos if path.name == main_video]
-        if main_video is not None and len(matches) == 1:
-            video = matches[0]
-            extra_videos = [path for path in videos if path != video]
-        elif main_video is None:
-            detail = ", ".join(f"{path.name} ({path.stat().st_size} bytes)" for path in videos)
-            return _movie_error(
-                [
-                    "Multiple videos found and no main video was designated: "
-                    f"{detail} — decide which is the main video (tokens, runtime, "
-                    "user preference) and pass it via --main-video; the other "
-                    "videos go to EXTRA"
-                ]
-            )
-        else:
-            known = ", ".join(path.name for path in videos)
-            return _movie_error(
-                [
-                    f"--main-video {main_video!r} does not match exactly one "
-                    f"video in the source tree; videos present: {known}"
-                ]
-            )
+    match videos:
+        case [only]:
+            video = only
+        case _:
+            matches = [path for path in videos if path.name == main_video]
+            match main_video, matches:
+                case None, _:
+                    detail = ", ".join(
+                        f"{path.name} ({path.stat().st_size} bytes)" for path in videos
+                    )
+                    return _movie_error(
+                        [
+                            "Multiple videos found and no main video was designated: "
+                            f"{detail} — decide which is the main video (tokens, runtime, "
+                            "user preference) and pass it via --main-video; the other "
+                            "videos go to EXTRA"
+                        ]
+                    )
+                case _, [chosen]:
+                    video = chosen
+                    extra_videos = [path for path in videos if path != video]
+                case _:
+                    known = ", ".join(path.name for path in videos)
+                    return _movie_error(
+                        [
+                            f"--main-video {main_video!r} does not match exactly one "
+                            f"video in the source tree; videos present: {known}"
+                        ]
+                    )
     movie_dir = library_root / folder_name
     destination_video = movie_dir / video.name
     result = MovieOrganizeResult(

@@ -152,23 +152,24 @@ def replace_candidate(
 
     source: Path
     pure_add = False
-    if scope == "season":
-        if season is None or season < 0:
-            raise ValueError("Season scope requires season >= 0")
-        source = _season_dir(candidate_root, season)
-        if not source.is_dir():
-            raise ValueError(f"Candidate season directory missing: {source}")
-        existing = _season_dir(target_root, season)
-        if existing.is_dir():
-            destination = existing
-        else:
-            destination = target_root / f"Season {season:02d}"
-            pure_add = True
-    elif scope == "series":
-        source = candidate_root
-        destination = target_root
-    else:
-        raise ValueError(f"Unknown scope: {scope}")
+    match scope:
+        case "season":
+            if season is None or season < 0:
+                raise ValueError("Season scope requires season >= 0")
+            source = _season_dir(candidate_root, season)
+            if not source.is_dir():
+                raise ValueError(f"Candidate season directory missing: {source}")
+            existing = _season_dir(target_root, season)
+            if existing.is_dir():
+                destination = existing
+            else:
+                destination = target_root / f"Season {season:02d}"
+                pure_add = True
+        case "series":
+            source = candidate_root
+            destination = target_root
+        case _:
+            raise ValueError(f"Unknown scope: {scope}")
 
     ensure_same_device(source, destination)
 
@@ -347,18 +348,15 @@ def _history_references_task(job_data: dict[str, Any], destination: Path, task: 
     if not isinstance(entries, list):
         return False
     for entry in entries:
-        if not isinstance(entry, dict):
-            continue
-        if entry.get("task") != task:
-            continue
-        detail = entry.get("detail")
-        if not isinstance(detail, str):
-            continue
-        recorded = (
-            detail.split("promoted into ", 1)[1].strip() if "promoted into " in detail else detail
-        )
-        if recorded and _same_or_nested_path(recorded, str(destination)):
-            return True
+        match entry:
+            case {"task": entry_task, "detail": str() as detail} if entry_task == task:
+                recorded = (
+                    detail.split("promoted into ", 1)[1].strip()
+                    if "promoted into " in detail
+                    else detail
+                )
+                if recorded and _same_or_nested_path(recorded, str(destination)):
+                    return True
     return False
 
 
@@ -386,22 +384,21 @@ def inspect_deploy_state(
         and job_data.get("verify_status") == "passed"
     )
 
-    if destination_exists and not backup_exists and pure_add_history:
-        state = "promoted_pure_add"
-    elif destination_exists and not candidate_exists and not backup_exists and deploy_new_history:
-        state = "promoted"
-    elif destination_exists and not candidate_exists and not backup_exists and gate_fields_ok:
-        state = "promoted_unrecorded"
-    elif candidate_exists and destination_exists:
-        state = "intact"
-    elif candidate_exists and not destination_exists and backup_exists:
-        state = "backed_up"
-    elif destination_exists and not candidate_exists and backup_exists:
-        state = "promoted"
-    elif destination_exists and not candidate_exists and not backup_exists:
-        state = "ambiguous"
-    else:
-        state = "ambiguous"
+    match candidate_exists, destination_exists, backup_exists:
+        case _, True, False if pure_add_history:
+            state = "promoted_pure_add"
+        case False, True, False if deploy_new_history:
+            state = "promoted"
+        case False, True, False if gate_fields_ok:
+            state = "promoted_unrecorded"
+        case True, True, _:
+            state = "intact"
+        case True, False, True:
+            state = "backed_up"
+        case False, True, True:
+            state = "promoted"
+        case _:
+            state = "ambiguous"
 
     return {
         "state": state,

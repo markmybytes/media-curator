@@ -331,24 +331,27 @@ class QBitConfig:
                 mode = "cookie"
             else:
                 mode = "none"
-        if mode == "none":
-            if self.api_key or self.username or self.password:
-                raise ValueError(
-                    "MC_QBIT_AUTH=none conflicts with MC_QBIT_API_KEY, MC_QBIT_USER "
-                    "or MC_QBIT_PASSWORD"
-                )
-        elif mode == "bearer":
-            if not self.api_key:
-                raise ValueError("MC_QBIT_AUTH=bearer requires MC_QBIT_API_KEY")
-        else:
-            if not (self.username and self.password):
-                raise ValueError("MC_QBIT_AUTH=cookie requires MC_QBIT_USER and MC_QBIT_PASSWORD")
-        if self.proxy_user and mode == "bearer":
-            raise ValueError(
-                "Proxy Basic auth and qBittorrent Bearer auth cannot share the Authorization "
-                "header; use cookie login behind the proxy, a separate API ingress, or a "
-                "proxy API-key header"
-            )
+        match mode:
+            case "none":
+                if self.api_key or self.username or self.password:
+                    raise ValueError(
+                        "MC_QBIT_AUTH=none conflicts with MC_QBIT_API_KEY, MC_QBIT_USER "
+                        "or MC_QBIT_PASSWORD"
+                    )
+            case "bearer":
+                if not self.api_key:
+                    raise ValueError("MC_QBIT_AUTH=bearer requires MC_QBIT_API_KEY")
+                if self.proxy_user:
+                    raise ValueError(
+                        "Proxy Basic auth and qBittorrent Bearer auth cannot share the "
+                        "Authorization header; use cookie login behind the proxy, a separate "
+                        "API ingress, or a proxy API-key header"
+                    )
+            case _:
+                if not (self.username and self.password):
+                    raise ValueError(
+                        "MC_QBIT_AUTH=cookie requires MC_QBIT_USER and MC_QBIT_PASSWORD"
+                    )
         object.__setattr__(self, "app_auth", mode)
 
 

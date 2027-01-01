@@ -69,29 +69,27 @@ def _target_for_page(
     if current == DONE:
         if not new_entries:
             return None
-        new_evidence = _aggregate_evidence(new_entries)
-        if new_evidence == "downloaded":
+        match _aggregate_evidence(new_entries):
+            case "downloaded":
+                return DOWNLOADED
+            case "blocked":
+                return BLOCKED
+            case _:
+                return DOWNLOADING
+    match evidence:
+        case "downloaded" if current in _REDOWNLOADABLE:
             return DOWNLOADED
-        if new_evidence == "blocked":
-            return BLOCKED
-        return DOWNLOADING
-    if evidence == "downloaded" and current in _REDOWNLOADABLE:
-        return DOWNLOADED
-    if (
-        all(
+        case _ if all(
             job.get("stage") == "done" and job.get("verify_status") == "passed"
             for job, _ in entries
-        )
-        and current != DONE
-    ):
-        return DONE
-    if evidence == "blocked":
-        return BLOCKED
-    if evidence == "downloading":
-        if current in _REDOWNLOADABLE:
+        ):
+            return DONE
+        case "blocked":
+            return BLOCKED
+        case "downloading" if current in _REDOWNLOADABLE:
             return DOWNLOADING
-        return None
-    return None
+        case _:
+            return None
 
 
 def _ensure_torrent_name(

@@ -48,14 +48,11 @@ def plain_text(value: Any) -> str:
         return ""
     parts: list[str] = []
     for item in value:
-        if not isinstance(item, dict):
-            continue
-        text = item.get("plain_text")
-        if not isinstance(text, str):
-            nested = item.get("text")
-            text = nested.get("content") if isinstance(nested, dict) else None
-        if isinstance(text, str):
-            parts.append(text)
+        match item:
+            case {"plain_text": str() as text}:
+                parts.append(text)
+            case {"text": {"content": str() as text}}:
+                parts.append(text)
     return "".join(parts)
 
 
@@ -71,33 +68,31 @@ def property_text(page: dict[str, Any], property_name: str) -> str:
 
 
 def _property_value(prop: Any) -> Any:
-    if not isinstance(prop, dict):
-        return None
-    for key in ("title", "rich_text"):
-        if key in prop:
-            return plain_text(prop[key])
-    for key in ("select", "status"):
-        if key in prop:
-            value = prop[key]
-            if isinstance(value, dict) and value.get("name") is not None:
-                return str(value["name"])
+    match prop:
+        case {"title": value} | {"rich_text": value}:
+            return plain_text(value)
+        case {"select": {"name": name}} | {"status": {"name": name}} if name is not None:
+            return str(name)
+        case {"select": _} | {"status": _}:
             return None
-    if "multi_select" in prop:
-        values = prop["multi_select"]
-        if isinstance(values, list):
+        case {"multi_select": values} if isinstance(values, list):
             return [
                 str(item["name"])
                 for item in values
                 if isinstance(item, dict) and item.get("name") is not None
             ]
-        return []
-    if "number" in prop:
-        value = prop["number"]
-        return value if isinstance(value, int | float) else None
-    if "url" in prop:
-        value = prop["url"]
-        return value if isinstance(value, str) else None
-    return None
+        case {"multi_select": _}:
+            return []
+        case {"number": value} if isinstance(value, int | float):
+            return value
+        case {"number": _}:
+            return None
+        case {"url": value} if isinstance(value, str):
+            return value
+        case {"url": _}:
+            return None
+        case _:
+            return None
 
 
 def normalize_notion_page(page: dict[str, Any]) -> dict[str, Any]:
