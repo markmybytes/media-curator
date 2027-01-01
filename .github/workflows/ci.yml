@@ -12,22 +12,18 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  go-test:
-    name: Go checks
+  python:
+    name: Python checks
     runs-on: windows-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Set up Go environment
-        uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v9
         with:
-          go-version-file: "go.mod"
-          cache: true
-          cache-dependency-path: go.sum
-
-      - name: Run vet
-        run: go vet ./...
-
-      - name: Run tests
-        run: go test ./...
+          enable-cache: true
+      - run: uv python install
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run ty check
+      - run: uv run pytest -q
+      - run: uv run --no-project python evals/run.py doctor

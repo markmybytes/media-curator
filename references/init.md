@@ -2,32 +2,16 @@
 
 ## Get the executable
 
-Get `mc` with one of three paths:
-
-- Linux or macOS: `curl -fsSL https://raw.githubusercontent.com/markmybytes/media-curator/main/install.sh | bash`. Installs to `/usr/local/bin` or `~/.local/bin`.
-- Windows: run `install.bat` (recommended). It verifies the release asset digest and installs to `%USERPROFILE%\.local\bin`. Manual fallback: download `mc_<os>_<arch>[.exe]` from GitHub Releases, verify its SHA-256 against the digest shown on the release page (`certutil -hashfile mc_windows_amd64.exe SHA256`), then put the file on PATH.
-- Any OS with Go: `go install github.com/markmybytes/media-curator/cmd/mc@latest`.
-
-Verify with `mc --version`. Upgrades, drift detection, and pinning: §Version sync below.
-
-## Version sync
-
-The skill text and the `mc` binary release together from one repository tag.
-`npx skills add` updates the skill text only. The installed binary never
-auto-updates.
-
-At init, run `mc --version`. It prints the release tag (for example `v1.0.0`)
-or `dev` for a local build. `dev` is acceptable on a development host only.
-
-- For drift detection, compare the printed tag with `tag_name` from
-  `https://api.github.com/repos/markmybytes/media-curator/releases/latest`.
-- If the binary is older than the skill, re-run the install path above. All
-  three paths are idempotent upgrades.
-- If `mc` rejects a command or flag that this skill names (exit 2), treat the
-  binary as stale. Upgrade, then retry the command once.
-- To pin or roll back, pass the tag to the installer: `install.sh v1.2.3`
-  (`bash -s -- v1.2.3` through curl), `install.bat v1.2.3`, or
-  `go install github.com/markmybytes/media-curator/cmd/mc@v1.2.3`.
+The CLI is the bundled Python package in the skill's `scripts/` directory.
+It uses only the Python 3.15 standard library. Nothing to install and no
+network download.
+- With `uv` (recommended): verify `uv --version`, then from the skill's
+  `scripts/` directory run `uv run --no-project python -m media_curator <command>`.
+  `uv` gets Python 3.15 on first use when absent.
+- With Python 3.15 or newer on PATH: run `python -m media_curator <command>`
+  from `scripts/`.
+Verify with `<runner> -m media_curator --help`. If Python is older than 3.15,
+install a 3.15 interpreter or `uv`. Never edit the skill package.
 
 `preflight` reports the runtime data root state. Run `init` when it asks, and again
 whenever the environment is suspect. `init` is idempotent. This page says
@@ -57,7 +41,7 @@ fill it and remove the template marker → `init --live` verification.
 
 ## Run
 
-Run `mc <command>`. If `mc` is not on PATH, see §Get the executable.
+Run from the skill's `scripts/` directory: `uv run --no-project python -m media_curator <command>` or `python -m media_curator <command>`. See §Get the executable.
 
 ```bash
 init --runtime-root <runtime-root> [--qbit-root <path>] [--qbit-mount <path>] [--live]

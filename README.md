@@ -2,72 +2,62 @@
 
 # media-curator
 
-Agent-led media organization skill. The agent reads [`SKILL.md`](SKILL.md) and drives the workflow. The Go CLI `mc` does the deterministic work between the Notion tracker, qBittorrent, and the Jellyfin library.
+Agent-led media organization skill for a Jellyfin library. The agent reads
+[`SKILL.md`](SKILL.md) and drives the workflow. A bundled Python CLI in
+`scripts/media_curator/` does the deterministic work between the Notion
+tracker, qBittorrent, and the Jellyfin library. The CLI uses only the Python
+3.15 standard library.
 
 ## Install
-
-Skill (agent instructions):
 
 ```bash
 npx skills add markmybytes/media-curator
 ```
 
-CLI (`mc`), Linux/macOS:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/markmybytes/media-curator/main/install.sh | bash
-# or pin a release tag:
-curl -fsSL https://raw.githubusercontent.com/markmybytes/media-curator/main/install.sh | bash -s -- v1.2.3
-```
-
-The installer detects OS/arch, downloads `mc_<os>_<arch>`, verifies its SHA-256 against the asset `digest` in the GitHub release API, and installs to `/usr/local/bin` (fallback `~/.local/bin`).
-
-Windows:
-
-```bat
-curl.exe -fsSL -o install.bat https://raw.githubusercontent.com/markmybytes/media-curator/main/install.bat && install.bat
-```
-
-`install.bat` verifies the SHA-256 against the release asset digest and installs to `%USERPROFILE%\.local\bin`. If that directory is not on your user Path, it prints manual instructions. To pin a release tag: `install.bat v1.2.3`.
-
-Manual fallback: download `mc_windows_amd64.exe` from [Releases](https://github.com/markmybytes/media-curator/releases) and verify its SHA-256 against the digest shown on the release page:
-
-```powershell
-certutil -hashfile mc_windows_amd64.exe SHA256
-```
-
-Or:
-
-```bash
-go install github.com/markmybytes/media-curator/cmd/mc@latest
-```
+The skill folder includes the CLI. Nothing else to install.
 
 ## Usage
 
-Start with [`SKILL.md`](SKILL.md). It is the entry point the agent follows. For CLI commands, run:
+Start with [`SKILL.md`](SKILL.md). It is the entry point the agent follows.
+
+Run the CLI from the skill's `scripts/` directory:
 
 ```bash
-mc --help
+uv run --no-project python -m media_curator <command>   # uv, downloads Python 3.15
+python -m media_curator <command>                       # Python 3.15+ on PATH
 ```
+
+`--help` on any command is the authoritative usage. All output is JSON. Exit
+codes: 0 success, 1 failure or needs-decision, 2 usage.
+
+## Configuration
+
+- Per-host config: `~/.config/media-curator/config.json`. Keys: `runtime_root`,
+  `qbit_root`, `qbit_mount`. No environment variable overrides them.
+  `--runtime-root` overrides the config value at invocation.
+- Shared secrets: `<runtime_root>/.media-curator/.env`. It holds secrets and
+  endpoints only. Variable names are in
+  `scripts/media_curator/templates/env.sample`. Load order: real environment,
+  then share file. Earlier sources win.
+- Runtime data: `<runtime_root>/.media-curator/` (jobs, staging, torrent
+  archive, `CONTEXT.md`). Run `init --runtime-root <path>` to seed it. `init`
+  never overwrites existing files.
 
 ## Development
 
-```bash
-go test ./...
-go vet ./...
-```
-
-The release workflow stamps each binary with `-X main.version=<tag>` (source: `var version = "dev"` in `cmd/mc/main.go`). `mc --version` reports it.
-
-## Releasing
-
-Tag a release after CI is green on `main` (the release workflow calls the reusable CI workflow from `@main`, so `main` must already contain it):
+Requires `uv`. The project pins Python 3.15.
 
 ```bash
-git tag v1.0.0 && git push origin v1.0.0
+uv sync                                  # environment + dev tools
+uv run ruff check .                      # lint
+uv run ruff format --check .             # formatting
+uv run ty check                          # type check
+uv run pytest -q                         # tests
+uv run --no-project python evals/run.py doctor   # eval fixtures
 ```
 
-The workflow builds `mc_<os>_<arch>[.exe]` for windows/linux/darwin (amd64+arm64) and publishes them to a GitHub Release (`-alpha`/`-beta`/`-rc` tags become prereleases). Upgrade any installed `mc` by re-running `install.sh` / `install.bat` (or `go install …@latest`).
+Record contract goldens after an intended payload change:
+`MC_RECORD_CONTRACTS=1 uv run pytest tests/contract -q`.
 
 ## License
 

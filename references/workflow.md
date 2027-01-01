@@ -183,11 +183,11 @@ Proxy Basic needs both `MC_QBIT_PROXY_USER` and `MC_QBIT_PROXY_PASSWORD` and wor
 Use cookie login behind the proxy, a separate API ingress, or a proxy API-key header. Every request sends `Referer` and `Origin`. Env: `MC_QBIT_URL` plus the variables above.
 
 ```bash
-mc qbittorrent list
-mc qbittorrent list --complete
-mc qbittorrent export <hash> <path> [--archive-dir <dir>] [--dry-run]
-mc qbittorrent files <hash>
-mc status --source job --runtime-root <runtime-root>
+media-curator qbittorrent list
+media-curator qbittorrent list --complete
+media-curator qbittorrent export <hash> <path> [--archive-dir <dir>] [--dry-run]
+media-curator qbittorrent files <hash>
+media-curator status --source job --runtime-root <runtime-root>
 ```
 
 Join `Downloading` rows to qBittorrent state with `status --source all` (it
@@ -291,7 +291,7 @@ Transfer rules:
 ### Deploy new
 
 ```bash
-mc task deploy new --candidate-root <item> \
+media-curator task deploy new --candidate-root <item> \
   --destination-root <library-target> --job <job.json> [--dry-run]
 ```
 
@@ -305,7 +305,7 @@ mc task deploy new --candidate-root <item> \
 ### Deploy replace
 
 ```bash
-mc task deploy replace --candidate-root <item> \
+media-curator task deploy replace --candidate-root <item> \
   --target-root <existing-target> --scope season --season <n> \
   --job <job.json> [--delete]
 ```
@@ -341,7 +341,7 @@ present the diff evidence and ask the user. Report-only, no Notion write.
 ### Deploy merge
 
 ```bash
-mc task deploy merge --candidate-root <item> \
+media-curator task deploy merge --candidate-root <item> \
   --target-root <existing-target> --season <n> \
   --job <job.json> [--dry-run]
 ```

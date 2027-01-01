@@ -51,23 +51,19 @@ References load on demand:
 
 ## Invocation
 
-The CLI is the `mc` binary. Run commands as `mc <command>`:
+The CLI is the bundled Python package in the skill folder's `scripts/`
+directory. Run from `scripts/`:
 
 ```bash
-mc preflight
-mc task bind --runtime-root <runtime-root> --qbit-hash <hash> ...
+uv run --no-project python -m media_curator <command>   # uv, downloads Python 3.15
+python -m media_curator <command>                       # Python 3.15+ on PATH
 ```
 
-If `mc` is not on PATH, follow references/init.md (§Get the executable).
-Examples in this skill show only `<command>`.
-`--help` on any command is the authoritative usage. All output is JSON.
-If `mc` rejects a command or flag this skill names (exit 2), the installed
-binary is older than this skill. Upgrade it per references/init.md
-(§Version sync) and retry once.
-Exit codes: 0 success, 1 failure or needs-decision, 2 usage. Every
-filesystem-mutating command supports `--dry-run`. The dry-run JSON is the
-plan. Dry-runs are the agent's validation artifacts — the user sees only
-the Stage 3 plan.
+Examples in this skill show only `<command>`. `--help` on any command is the
+authoritative usage. All output is JSON. Exit codes: 0 success, 1 failure or
+needs-decision, 2 usage. Every filesystem-mutating command supports `--dry-run`.
+The dry-run JSON is the plan. Dry-runs are the agent's validation artifacts —
+the user sees only the Stage 3 plan.
 
 ## Inputs
 
