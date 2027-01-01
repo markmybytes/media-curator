@@ -295,6 +295,16 @@ The ladder is monotonic. The CLI refuses regressions.
 
 `replace` is a deploy scope, not a job stage.
 
+### Task prune
+
+`task prune` removes stale `done` job files. A candidate has
+`stage == "done"`, `verify_status == "passed"`, and a job file older than
+30 days. Each candidate needs a live Notion status read: prune removes the
+file only when the job's Notion row `Status` is `Done`. A missing client, a
+Notion error, an unknown row, or any other status keeps the file with a
+reason. `--dry-run` lists `candidates` and `kept` and removes nothing.
+Without `--dry-run` the payload is `{pruned, kept, errors}`.
+
 ## Episode map
 
 Classification comparisons (merge versus replace) run on mapped episode numbers

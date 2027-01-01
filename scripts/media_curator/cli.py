@@ -48,7 +48,12 @@ from media_curator.services import (
     title,
 )
 from media_curator.split import SplitPlanError, load_split_plan, split_staging
-from media_curator.status import NOTION_READ_PROPERTIES, collect_status, normalize_notion_page
+from media_curator.status import (
+    NOTION_READ_PROPERTIES,
+    NotionStatus,
+    collect_status,
+    normalize_notion_page,
+)
 from media_curator.subtitles import (
     MappedSubtitleResult,
     apply_subtitle_renames,
@@ -558,6 +563,62 @@ def _run_note(args: argparse.Namespace) -> int:
     updated = job.update(job_path, notes=notes)
     output.emit({"appended": note, "notes": updated["notes"], "errors": []})
     return 0
+
+
+def _prune_candidates(runtime_root: Path) -> list[tuple[Path, dict[str, Any]]]:
+    candidates: list[tuple[Path, dict[str, Any]]] = []
+    for path in _sync_job_paths(None, runtime_root):
+        try:
+            data = job.load(path)
+            stale = _is_stale(path)
+        except OSError, ValueError:
+            continue
+        if data.get("stage") == "done" and data.get("verify_status") == "passed" and stale:
+            candidates.append((path, data))
+    return candidates
+
+
+def _run_prune(args: argparse.Namespace) -> int:
+    runtime_root = _runtime_root(args)
+    if runtime_root is None:
+        raise ValueError("job source requires --runtime-root or runtime_root in config.json")
+    try:
+        notion = notion_client()
+        client_error = ""
+    except ValueError as exc:
+        notion = None
+        client_error = str(exc)
+    candidates: list[dict[str, str]] = []
+    kept: list[dict[str, str]] = []
+    for path, data in _prune_candidates(runtime_root):
+        job_id = str(data.get("job_id"))
+        if notion is None:
+            kept.append({"id": job_id, "reason": client_error})
+            continue
+        try:
+            page = notion.get_page(str(data.get("notion_page_id")))
+            status = normalize_notion_page(page).get("status")
+        except Exception as exc:  # external source: fail closed, keep the file
+            kept.append({"id": job_id, "reason": f"Notion query failed: {exc}"})
+            continue
+        if status != NotionStatus.DONE:
+            kept.append({"id": job_id, "reason": f"Notion status is {status!r}, not 'Done'"})
+            continue
+        candidates.append({"id": job_id, "path": str(path)})
+    if args.dry_run:
+        output.emit({"candidates": candidates, "kept": kept, "dry_run": True})
+        return 0
+    pruned: list[dict[str, str]] = []
+    errors: list[str] = []
+    for item in candidates:
+        try:
+            Path(item["path"]).unlink()
+        except OSError as exc:
+            errors.append(f"Cannot delete job file {item['path']}: {exc}")
+            continue
+        pruned.append(item)
+    output.emit({"pruned": pruned, "kept": kept, "errors": errors})
+    return 1 if errors else 0
 
 
 def _run_preflight(args: argparse.Namespace) -> int:
@@ -1132,6 +1193,9 @@ task|Curation task steps
   note|Append a dated note to a job; Output: {appended, notes[], errors[]}|_run_note|
 +"--job!~job id" "text...~note text" "root~override runtime root path"
 +"dry~plan only, write nothing"
+  prune|Delete stale done job files the Notion row confirms Done; Output:
++{pruned[], kept[], errors[]}|_run_prune|
++"root~override runtime root path" "dry~plan only, delete nothing"
   sync|Sync Notion status from jobs; Output:
 +{checked[], planned[], applied[], skipped[], mismatches[], errors[]}|_run_task_sync|
 +"job~one job file to include" "root~override runtime root path"

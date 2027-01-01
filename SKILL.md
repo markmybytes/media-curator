@@ -172,6 +172,7 @@ task bind --runtime-root <runtime-root> --library-root <library-root> \
   --qbit-name <torrent-name> [--staging-root <staging-root>] \
   [--job-suffix <slug>] --job <job.json> --dry-run
 task note --job <job-id> <text> --dry-run
+task prune --runtime-root <runtime-root> --dry-run
 task sync --job <job.json> --dry-run
 task stage --job <job.json> --dry-run
 task split <staging_root> --plan <split-plan.json> [--copy] --dry-run
@@ -202,6 +203,9 @@ Command facts the help does not carry:
 
 - `task note --job <job-id> <text>` leaves context for future sessions. It
   appends one dated line to the job's `notes` list.
+- `task prune --runtime-root <runtime-root>` deletes job files that the tracker
+  reports `Done` and 30 days idle. Run `--dry-run` first. The agent decides
+  when to prune.
 - `task sync` is the only writer of the evidence statuses `Downloaded`,
   `Done`, `Blocked`. It appends `Torrent Name` lines: one line per bound
   torrent, from the job's torrent name. Existing lines are never

@@ -99,6 +99,7 @@ _LEAF_COMMANDS = (
     ["notion", "set-status"],
     ["notion", "row-create"],
     ["task", "note"],
+    ["task", "prune"],
     ["task", "sync"],
     ["task", "stage"],
     ["task", "bind"],
@@ -508,6 +509,92 @@ def test_preflight_corrupt_config_exits_one(
 
 
 # --- task nfo / organize / verify -------------------------------------------
+
+
+class PruneNotion:
+    def __init__(self, statuses: dict[str, Any]) -> None:
+        self.statuses = statuses
+
+    def get_page(self, page_id: str) -> dict[str, Any]:
+        value = self.statuses[page_id]
+        if isinstance(value, Exception):
+            raise value
+        return {"id": page_id, "properties": {"Status": {"select": {"name": value}}}}
+
+
+def _stale_job(root: Path, job_id: str, **fields: Any) -> Path:
+    path = _raw_job(
+        root / ".media-curator" / "jobs" / f"{job_id}.json",
+        job_id=job_id,
+        runtime_root=str(root),
+        staging_root=str(root / "staging"),
+        library_root=str(root / "library"),
+        notion_page_id=f"page-{job_id}",
+        qbit_hash=f"hash-{job_id}",
+        **fields,
+    )
+    old = time.time() - 31 * 86400
+    os.utime(path, (old, old))
+    return path
+
+
+def test_task_prune_dry_run_and_delete(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "root"
+    done = {"stage": "done", "verify_status": "passed"}
+    stale_done = _stale_job(root, "stale-done", **done)
+    not_done_row = _stale_job(root, "not-done-row", **done)
+    notion_error = _stale_job(root, "notion-error", **done)
+    fresh = _raw_job(
+        root / ".media-curator" / "jobs" / "fresh.json",
+        job_id="fresh",
+        runtime_root=str(root),
+        staging_root=str(root / "staging"),
+        library_root=str(root / "library"),
+        notion_page_id="page-fresh",
+        qbit_hash="hash-fresh",
+        **done,
+    )
+    unverified = _stale_job(root, "unverified", stage="done", verify_status=None)
+    active = _stale_job(root, "active", stage="organize", verify_status="passed")
+    statuses = {
+        "page-stale-done": "Done",
+        "page-not-done-row": "Downloading",
+        "page-notion-error": NotionError("denied"),
+        "page-fresh": "Done",
+        "page-unverified": "Done",
+        "page-active": "Done",
+    }
+    monkeypatch.setattr(cli, "notion_client", lambda: PruneNotion(statuses))
+    args = ["task", "prune", "--runtime-root", str(root)]
+
+    assert main([*args, "--dry-run"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["dry_run"] is True
+    assert payload["candidates"] == [{"id": "stale-done", "path": str(stale_done)}]
+    assert {item["id"] for item in payload["kept"]} == {"not-done-row", "notion-error"}
+    reasons = {item["id"]: item["reason"] for item in payload["kept"]}
+    assert "Downloading" in reasons["not-done-row"]
+    assert "denied" in reasons["notion-error"]
+    assert stale_done.exists()
+
+    assert main(args) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["pruned"] == [{"id": "stale-done", "path": str(stale_done)}]
+    assert payload["errors"] == []
+    assert {item["id"] for item in payload["kept"]} == {"not-done-row", "notion-error"}
+    assert not stale_done.exists()
+    for path in (not_done_row, notion_error, fresh, unverified, active):
+        assert path.exists()
+
+    monkeypatch.setattr(
+        cli, "notion_client", lambda: (_ for _ in ()).throw(ValueError("MC_NOTION_TOKEN"))
+    )
+    assert main([*args, "--dry-run"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["candidates"] == []
+    assert {item["id"] for item in payload["kept"]} == {"not-done-row", "notion-error"}
 
 
 def test_task_note_append_dry_run_and_unknown_job(
