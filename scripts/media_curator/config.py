@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 _DRIVE_PATH = re.compile(r"^[A-Za-z]:[\\/]")
+REQUIRED_SECRETS = ("MC_NOTION_TOKEN", "MC_NOTION_DATA_SOURCE_ID", "MC_QBIT_URL")
 _CONFIG_PATH_KEYS = ("runtime_root", "qbit_mount")
 _CONFIG_TRAILING_SEPARATOR_KEYS = ("qbit_root",)
 
