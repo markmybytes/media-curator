@@ -1,9 +1,4 @@
-"""Workspace setup and environment verification for media-curator.
-
-The setup is idempotent: re-running reports what already existed and only
-creates the missing ``.media-curator`` directories. Hard failures land in
-``errors``; ffmpeg/ffprobe availability is report-only.
-"""
+"""Idempotent workspace setup: report what existed and only create what is missing."""
 
 from __future__ import annotations
 
@@ -69,11 +64,15 @@ def _ensure_dir(
 def _ping(
     label: str,
     name: str,
-    ping: Callable[[], str],
+    ping: Callable[[], str] | None,
     checks: list[dict[str, Any]],
     errors: list[str],
 ) -> None:
     """Run one live ping callable, reporting ok or the error text."""
+    if ping is None:
+        checks.append(_check(name, False, "client not provided"))
+        errors.append(f"{label} failed: client not provided")
+        return
     try:
         detail = ping()
     except Exception as exc:
@@ -122,75 +121,54 @@ def _seed_config(
         for name in ("runtime_root", "qbit_mount", "qbit_root"):
             checks.append(_check(name, False, read_error))
         return
-    expected_root = config.normalize_path(resolved_root)
-    expected_mount = (
-        config.normalize_path(qbit_mount.expanduser().resolve()) if qbit_mount is not None else None
-    )
-    expected_qbit_root = (
-        config.strip_trailing_separators(qbit_root) if qbit_root is not None else None
-    )
-    root_value = data.get("runtime_root")
-    if not isinstance(root_value, str) or not root_value:
-        data["runtime_root"] = expected_root
-        root_action = "created"
-    elif root_value != expected_root:
-        root_action = "differs"
-    else:
-        root_action = "already"
-    mount_value = data.get("qbit_mount")
-    if not isinstance(mount_value, str) or not mount_value:
-        if expected_mount is not None:
-            data["qbit_mount"] = expected_mount
-            mount_action = "created"
+    keys = ("runtime_root", "qbit_mount", "qbit_root")
+    expected: dict[str, str | None] = {
+        "runtime_root": config.normalize_path(resolved_root),
+        "qbit_mount": (
+            config.normalize_path(qbit_mount.expanduser().resolve())
+            if qbit_mount is not None
+            else None
+        ),
+        "qbit_root": (
+            config.strip_trailing_separators(qbit_root) if qbit_root is not None else None
+        ),
+    }
+    actions: dict[str, str] = {}
+    stored: dict[str, object] = {}
+    for key in keys:
+        value = data.get(key)
+        stored[key] = value
+        wanted = expected[key]
+        if not isinstance(value, str) or not value:
+            if wanted is not None:
+                data[key] = wanted
+                actions[key] = "created"
+            else:
+                actions[key] = "missing"
+        elif wanted is not None and value != wanted:
+            actions[key] = "differs"
         else:
-            mount_action = "missing"
-    elif expected_mount is not None and mount_value != expected_mount:
-        mount_action = "differs"
-    else:
-        mount_action = "already"
-    qbit_root_value = data.get("qbit_root")
-    if not isinstance(qbit_root_value, str) or not qbit_root_value:
-        if expected_qbit_root is not None:
-            data["qbit_root"] = expected_qbit_root
-            qbit_root_action = "created"
-        else:
-            qbit_root_action = "missing"
-    elif expected_qbit_root is not None and qbit_root_value != expected_qbit_root:
-        qbit_root_action = "differs"
-    else:
-        qbit_root_action = "already"
-    if root_action == "created" or mount_action == "created" or qbit_root_action == "created":
+            actions[key] = "already"
+    if "created" in actions.values():
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             atomic_write_text(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
         except OSError as exc:
             detail = f"cannot create {path}: {exc}"
-            for name in ("runtime_root", "qbit_mount", "qbit_root"):
+            for name in keys:
                 checks.append(_check(name, False, detail))
             errors.append(f"Failed to create config file {path}: {exc}")
             return
-    if root_action == "created":
-        checks.append(_check("runtime_root", True, f"created {path}"))
-    elif root_action == "differs":
-        checks.append(_check("runtime_root", False, f"differs: {root_value}"))
-    else:
-        checks.append(_check("runtime_root", True, f"already present {path}"))
-    if mount_action == "created":
-        checks.append(_check("qbit_mount", True, f"created {path}"))
-    elif mount_action == "differs":
-        checks.append(_check("qbit_mount", False, f"differs: {mount_value}"))
-    elif mount_action == "missing":
-        checks.append(_check("qbit_mount", False, "qbit_mount missing"))
-    else:
-        checks.append(_check("qbit_mount", True, f"already present {path}"))
-    if qbit_root_action == "created":
-        checks.append(_check("qbit_root", True, f"created {path}"))
-    elif qbit_root_action == "differs":
-        checks.append(_check("qbit_root", False, f"differs: {qbit_root_value}"))
-    elif qbit_root_action == "missing":
-        checks.append(_check("qbit_root", False, "qbit_root missing"))
-    else:
-        checks.append(_check("qbit_root", True, f"already present {path}"))
+    for key in keys:
+        action = actions[key]
+        if action == "created":
+            checks.append(_check(key, True, f"created {path}"))
+        elif action == "differs":
+            checks.append(_check(key, False, f"differs: {stored[key]}"))
+        elif action == "missing":
+            checks.append(_check(key, False, f"{key} missing"))
+        else:
+            checks.append(_check(key, True, f"already present {path}"))
 
 
 def _seed_share_env(resolved_root: Path, checks: list[dict[str, Any]], errors: list[str]) -> None:
@@ -356,22 +334,26 @@ def run_init(
             notion_client.query_data_source(data_source_id, page_size=1)
             return "data source query ok"
 
-        if notion_client is not None:
-            _ping("Notion ping", "notion_ping", notion_ping, checks, errors)
-        elif not missing_env:
-            checks.append(_check("notion_ping", False, "client not provided"))
-            errors.append("Notion ping failed: client not provided")
-
         def qbit_ping() -> str:
             assert qbit_client is not None
-            torrents = qbit_client.torrents()
-            return f"{len(torrents)} torrent(s) listed"
+            return f"{len(qbit_client.torrents())} torrent(s) listed"
 
-        if qbit_client is not None:
-            _ping("qBittorrent ping", "qbit_ping", qbit_ping, checks, errors)
-        elif not missing_env:
-            checks.append(_check("qbit_ping", False, "client not provided"))
-            errors.append("qBittorrent ping failed: client not provided")
+        if notion_client is not None or not missing_env:
+            _ping(
+                "Notion ping",
+                "notion_ping",
+                notion_ping if notion_client is not None else None,
+                checks,
+                errors,
+            )
+        if qbit_client is not None or not missing_env:
+            _ping(
+                "qBittorrent ping",
+                "qbit_ping",
+                qbit_ping if qbit_client is not None else None,
+                checks,
+                errors,
+            )
 
     if ffmpeg_check:
         available = probe_available()

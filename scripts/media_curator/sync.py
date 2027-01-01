@@ -1,15 +1,4 @@
-"""Deterministic Notion status synchronization.
-
-Plans and applies the safe subset of status transitions derived from a
-:class:`~media_curator.status.StatusReport` snapshot. Rows are joined only on
-stored identifiers (``job.notion_page_id`` / ``job.qbit_hash``); names are
-never used for matching, and a job whose row cannot be matched is never
-written.
-
-Only ``Downloaded``, ``Done`` and ``Blocked`` are written. ``Done`` re-opens on
-a fresh job bound to the same page with a different hash; mismatches are
-carried through for review but never written.
-"""
+"""Apply safe Notion status transitions from a status snapshot, joined on stored ids."""
 
 from __future__ import annotations
 

@@ -9,7 +9,6 @@ import re
 import sys
 import tempfile
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -59,41 +58,11 @@ from media_curator.sync import sync_status
 
 type CLIArgs = Sequence[str] | None
 type Handler = Callable[[argparse.Namespace], int]
+type Entry = tuple[Any, ...]
 
 NOTION_STATUS_CHOICES = ("Downloading", "Organizing", "Blocked")
 JOB_SUFFIX_PATTERN = re.compile(r"^[a-z0-9]{1,8}(-[a-z0-9]{1,8})*$")
 JOB_SUFFIX_MAX_LENGTH = 16
-
-
-@dataclass(frozen=True)
-class Argument:
-    """One argparse argument declaration."""
-
-    flags: tuple[str, ...]
-    kwargs: dict[str, Any]
-
-
-@dataclass(frozen=True)
-class Command:
-    """A leaf command: parser help text, arguments and handler."""
-
-    name: str
-    help: str
-    handler: Handler
-    arguments: tuple[Argument, ...] = ()
-
-
-@dataclass(frozen=True)
-class Group:
-    """A command group with required nested subcommands."""
-
-    name: str
-    help: str
-    dest: str
-    children: tuple[Command | Group, ...]
-
-
-type Entry = Command | Group
 
 
 def _positive_int(value: str) -> int:
@@ -161,8 +130,8 @@ _ARG_SPEC = re.compile(
 )
 
 
-def _argument(token: str) -> Argument:
-    """Parse one compact spec token into an argparse argument declaration."""
+def _argument(token: str) -> tuple[tuple[str, ...], dict[str, Any]]:
+    """Parse one compact spec token into argparse flags and keyword arguments."""
     match = _ARG_SPEC.fullmatch(_ALIASES.get(token, token))
     assert match is not None, token
     name, kind = match["name"], match["kind"]
@@ -181,27 +150,26 @@ def _argument(token: str) -> Argument:
         kwargs["required"] = True
     if match["default"] is not None:
         kwargs["default"] = match["default"]
-    return Argument((name,), kwargs)
+    return (name,), kwargs
 
 
 def _entry(raw: tuple[Any, ...]) -> Entry:
     name, help_text, third, fourth = raw
     if callable(third):
-        return Command(name, help_text, third, tuple(map(_argument, fourth.split())))
-    return Group(name, help_text, third, tuple(_entry(child) for child in fourth))
+        return (name, help_text, third, tuple(map(_argument, fourth.split())))
+    return (name, help_text, third, tuple(_entry(child) for child in fourth))
 
 
 def _add_entry(subparsers: Any, entry: Entry) -> None:
-    parser = subparsers.add_parser(
-        entry.name, help=entry.help, description=entry.help, allow_abbrev=False
-    )
-    if isinstance(entry, Command):
-        for argument in entry.arguments:
-            parser.add_argument(*argument.flags, **dict(argument.kwargs))
-        parser.set_defaults(handler=entry.handler)
+    name, help_text, third, fourth = entry
+    parser = subparsers.add_parser(name, help=help_text, description=help_text, allow_abbrev=False)
+    if callable(third):
+        for flags, kwargs in fourth:
+            parser.add_argument(*flags, **kwargs)
+        parser.set_defaults(handler=third)
         return
-    nested = parser.add_subparsers(dest=entry.dest, required=True)
-    for child in entry.children:
+    nested = parser.add_subparsers(dest=third, required=True)
+    for child in fourth:
         _add_entry(nested, child)
 
 
@@ -327,18 +295,7 @@ def _run_qbit_list(args: argparse.Namespace) -> int:
     output.emit(
         {
             "torrents": [
-                {
-                    "hash": torrent.hash,
-                    "name": torrent.name,
-                    "state": torrent.state,
-                    "progress": torrent.progress,
-                    "completion_on": torrent.completion_on,
-                    "content_path": torrent.content_path,
-                    "save_path": torrent.save_path,
-                    "size": torrent.size,
-                    "complete": torrent.is_complete,
-                }
-                for torrent in torrents
+                {**torrent.snapshot(), "save_path": torrent.save_path} for torrent in torrents
             ]
         }
     )

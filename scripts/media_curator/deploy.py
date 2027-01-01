@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from media_curator import job as job_state
-from media_curator.organize import ARTWORK_STEMS, IMAGE_SUFFIXES
+from media_curator.organize import existing_ancestor, is_artwork
 
 PURE_ADD_NOTE = "pure add, no backup"
 MERGE_NOTE = "no backup; nothing deleted or overwritten"
@@ -42,6 +42,11 @@ class MergeResult:
     notes: list[str] = field(default_factory=list)
 
 
+def _require_dir(path: Path, label: str) -> None:
+    if not path.is_dir():
+        raise ValueError(f"{label} is not a directory: {path}")
+
+
 def _season_dir(root: Path, season: int) -> Path:
     """Resolve a season directory, preferring the zero-padded spelling."""
     padded = root / f"Season {season:02d}"
@@ -54,14 +59,9 @@ def _is_season_named(path: Path) -> bool:
     return name.startswith("season ") and name[7:].strip().isdigit()
 
 
-def _is_artwork(rel: Path) -> bool:
-    """Whether a path looks like a recognised artwork file."""
-    return rel.stem.lower() in ARTWORK_STEMS and rel.suffix.lower() in IMAGE_SUFFIXES
-
-
 def _is_inheritable(rel: Path) -> bool:
     """Whether a target file should be inherited by the candidate."""
-    return _is_artwork(rel) or rel.name.lower().endswith(".nfo")
+    return is_artwork(rel) or rel.name.lower().endswith(".nfo")
 
 
 def _inherit(
@@ -105,34 +105,16 @@ def _blocking_missing(source: Path, destination: Path) -> list[Path]:
     return missing
 
 
-def _existing_ancestor(path: Path) -> Path:
-    """Climb to the nearest existing path so its device can be inspected."""
-    current = path
-    while not current.exists() and current.parent != current:
-        current = current.parent
-    return current
-
-
-def _stat_device(path: Path) -> int:
-    """Return the ``st_dev`` of an existing path."""
-    return os.stat(path).st_dev
-
-
-def _anchor(path: Path) -> str:
-    """Return the drive/root anchor of a path."""
-    return path.resolve().anchor
-
-
 def ensure_same_device(candidate: Path, destination: Path) -> None:
     """Refuse a deploy whose candidate and destination are not on one device."""
-    candidate_probe = _existing_ancestor(candidate)
-    destination_probe = _existing_ancestor(destination)
-    candidate_dev = _stat_device(candidate_probe)
-    destination_dev = _stat_device(destination_probe)
+    candidate_probe = existing_ancestor(candidate)
+    destination_probe = existing_ancestor(destination)
+    candidate_dev = os.stat(candidate_probe).st_dev
+    destination_dev = os.stat(destination_probe).st_dev
     if candidate_dev == destination_dev:
         return
-    candidate_anchor = _anchor(candidate_probe)
-    destination_anchor = _anchor(destination_probe)
+    candidate_anchor = candidate_probe.resolve().anchor
+    destination_anchor = destination_probe.resolve().anchor
     if candidate_anchor != destination_anchor:
         raise ValueError(
             f"Cross-device deploy refused: candidate {candidate} ({candidate_anchor}) and "
@@ -172,10 +154,8 @@ def replace_candidate(
     delete: bool = False,
 ) -> ReplaceResult:
     """Promote a candidate show/season over the existing target."""
-    if not candidate_root.is_dir():
-        raise ValueError(f"Candidate is not a directory: {candidate_root}")
-    if not target_root.is_dir():
-        raise ValueError(f"Target is not a directory: {target_root}")
+    _require_dir(candidate_root, "Candidate")
+    _require_dir(target_root, "Target")
 
     source: Path
     pure_add = False
@@ -263,8 +243,7 @@ def promote_candidate(
     dry_run: bool = False,
 ) -> ReplaceResult:
     """Move a new candidate into a library path that does not exist yet."""
-    if not candidate_root.is_dir():
-        raise ValueError(f"Candidate is not a directory: {candidate_root}")
+    _require_dir(candidate_root, "Candidate")
     if destination.exists():
         raise ValueError(f"Destination already exists: {destination}")
 
@@ -290,10 +269,8 @@ def merge_candidate(
     dry_run: bool = False,
 ) -> MergeResult:
     """Merge files the destination season lacks from a candidate season folder."""
-    if not candidate_root.is_dir():
-        raise ValueError(f"Candidate is not a directory: {candidate_root}")
-    if not target_root.is_dir():
-        raise ValueError(f"Target is not a directory: {target_root}")
+    _require_dir(candidate_root, "Candidate")
+    _require_dir(target_root, "Target")
     if season < 0:
         raise ValueError("Season must be >= 0")
     source = _season_dir(candidate_root, season)

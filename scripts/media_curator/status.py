@@ -1,8 +1,4 @@
-"""Read-only cross-source status: jobs, Notion rows, qBittorrent torrents.
-
-Joins only on stored identifiers (``job.notion_page_id`` and
-``job.qbit_hash``). Names are never used for matching.
-"""
+"""Read-only cross-source status, joined only on stored job identifiers."""
 
 from __future__ import annotations
 
@@ -193,19 +189,11 @@ def _fetch_torrents(
     except Exception as exc:  # external source: keep partial data on any failure
         errors.append(f"qBittorrent query failed: {exc}")
         return None
-    return [
-        {
-            "hash": item.hash,
-            "name": item.name,
-            "state": item.state,
-            "progress": item.progress,
-            "completion_on": item.completion_on,
-            "content_path": item.content_path,
-            "size": item.size,
-            "complete": item.is_complete,
-        }
-        for item in statuses
-    ]
+    return [item.snapshot() for item in statuses]
+
+
+def _mismatch(kind: str, **fields: Any) -> dict[str, Any]:
+    return {"kind": kind, **fields}
 
 
 def _job_mismatches(
@@ -231,69 +219,48 @@ def _job_mismatches(
         torrent_hash = job.get("qbit_hash")
         notion_row = notion_by_id.get(page_id) if isinstance(page_id, str) else None
         torrent = torrent_by_hash.get(torrent_hash) if isinstance(torrent_hash, str) else None
+        page_key = page_id if isinstance(page_id, str) else None
 
-        if notion_ok and isinstance(page_id, str) and notion_row is None:
+        if notion_ok and page_key is not None and notion_row is None:
             mismatches.append(
-                {"kind": "missing_notion_page", "job_id": job_id, "notion_page_id": page_id}
+                _mismatch("missing_notion_page", job_id=job_id, notion_page_id=page_id)
             )
         if qbit_ok and isinstance(torrent_hash, str) and torrent is None:
-            page_key = page_id if isinstance(page_id, str) else None
-            if page_key is None:
+            if page_key is None or (
+                not page_has_torrent.get(page_key, False) and page_key not in missing_qbit_pages
+            ):
+                if page_key is not None:
+                    missing_qbit_pages.add(page_key)
                 mismatches.append(
-                    {
-                        "kind": "missing_qbit_torrent",
-                        "job_id": job_id,
-                        "qbit_hash": torrent_hash,
-                    }
-                )
-            elif not page_has_torrent.get(page_key, False) and page_key not in missing_qbit_pages:
-                missing_qbit_pages.add(page_key)
-                mismatches.append(
-                    {
-                        "kind": "missing_qbit_torrent",
-                        "job_id": job_id,
-                        "qbit_hash": torrent_hash,
-                    }
+                    _mismatch("missing_qbit_torrent", job_id=job_id, qbit_hash=torrent_hash)
                 )
         if notion_row is not None and torrent is not None:
             notion_status = notion_row.get("status")
+            linked = {"job_id": job_id, "notion_page_id": page_id, "qbit_hash": torrent_hash}
             if torrent["complete"] and notion_status == _DOWNLOADING:
-                mismatches.append(
-                    {
-                        "kind": "qbit_complete_notion_downloading",
-                        "job_id": job_id,
-                        "notion_page_id": page_id,
-                        "qbit_hash": torrent_hash,
-                    }
-                )
+                mismatches.append(_mismatch("qbit_complete_notion_downloading", **linked))
             if not torrent["complete"] and notion_status in _NOTION_COMPLETE_STATES:
+                mismatches.append(_mismatch("notion_complete_qbit_incomplete", **linked))
+        if notion_ok and notion_row is not None:
+            stage = job.get("stage")
+            notion_status = notion_row.get("status")
+            if stage == "done" and notion_status != "Done":
                 mismatches.append(
-                    {
-                        "kind": "notion_complete_qbit_incomplete",
-                        "job_id": job_id,
-                        "notion_page_id": page_id,
-                        "qbit_hash": torrent_hash,
-                    }
+                    _mismatch(
+                        "job_done_notion_incomplete",
+                        job_id=job_id,
+                        notion_page_id=page_id,
+                        notion_status=notion_status,
+                    )
                 )
-        if notion_ok and notion_row is not None and job.get("stage") == "done":
-            if notion_row.get("status") != "Done":
+            if stage != "done" and notion_status == "Done":
                 mismatches.append(
-                    {
-                        "kind": "job_done_notion_incomplete",
-                        "job_id": job_id,
-                        "notion_page_id": page_id,
-                        "notion_status": notion_row.get("status"),
-                    }
-                )
-        if notion_ok and notion_row is not None and job.get("stage") != "done":
-            if notion_row.get("status") == "Done":
-                mismatches.append(
-                    {
-                        "kind": "notion_complete_job_not_done",
-                        "job_id": job_id,
-                        "notion_page_id": page_id,
-                        "job_stage": job.get("stage"),
-                    }
+                    _mismatch(
+                        "notion_complete_job_not_done",
+                        job_id=job_id,
+                        notion_page_id=page_id,
+                        job_stage=stage,
+                    )
                 )
     return mismatches
 

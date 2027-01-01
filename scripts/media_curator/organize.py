@@ -71,7 +71,7 @@ class StageResult:
     errors: list[str] = field(default_factory=list)
 
 
-def _existing_ancestor(path: Path) -> Path:
+def existing_ancestor(path: Path) -> Path:
     """Return ``path`` or its nearest existing ancestor for disk usage queries."""
     current = path
     while not current.exists() and current.parent != current:
@@ -155,7 +155,7 @@ def stage_copy(
 
     if to_copy:
         total = sum(src.stat().st_size for src, _ in to_copy)
-        free = shutil.disk_usage(_existing_ancestor(dst_root)).free
+        free = shutil.disk_usage(existing_ancestor(dst_root)).free
         if free < total:
             result.errors.append(
                 f"Insufficient disk space at {dst_root}: need {total} bytes, {free} free"
@@ -402,6 +402,10 @@ def _provided_subtitles(video: Path) -> list[Path]:
     )
 
 
+def _movie_error(errors: list[str]) -> MovieOrganizeResult:
+    return MovieOrganizeResult(files_placed=[], extras=[], errors=errors)
+
+
 def organize_movie(
     source_root: Path,
     library_root: Path,
@@ -414,49 +418,41 @@ def organize_movie(
     """Place one movie video into ``library_root/folder_name``."""
     error = folder_name_error(folder_name)
     if error is not None:
-        return MovieOrganizeResult(files_placed=[], extras=[], errors=[error])
+        return _movie_error([error])
 
     source_root = source_root.resolve()
     library_root = library_root.resolve()
     part_errors = partial_staging_errors(source_root)
     if part_errors:
-        return MovieOrganizeResult(files_placed=[], extras=[], errors=part_errors)
+        return _movie_error(part_errors)
 
     files = _files(source_root)
     videos = [path for path in files if is_video(path)]
     if not videos:
-        return MovieOrganizeResult(
-            files_placed=[],
-            extras=[],
-            errors=["Expected exactly one video, no main video found"],
-        )
+        return _movie_error(["Expected exactly one video, no main video found"])
 
     extra_videos: list[Path] = []
     if len(videos) == 1:
         video = videos[0]
     elif main_video is None:
         detail = ", ".join(f"{path.name} ({path.stat().st_size} bytes)" for path in videos)
-        return MovieOrganizeResult(
-            files_placed=[],
-            extras=[],
-            errors=[
+        return _movie_error(
+            [
                 "Multiple videos found and no main video was designated: "
                 f"{detail} — decide which is the main video (tokens, runtime, "
                 "user preference) and pass it via --main-video; the other "
                 "videos go to EXTRA"
-            ],
+            ]
         )
     else:
         matches = [path for path in videos if path.name == main_video]
         if len(matches) != 1:
             known = ", ".join(path.name for path in videos)
-            return MovieOrganizeResult(
-                files_placed=[],
-                extras=[],
-                errors=[
+            return _movie_error(
+                [
                     f"--main-video {main_video!r} does not match exactly one "
                     f"video in the source tree; videos present: {known}"
-                ],
+                ]
             )
         video = matches[0]
         extra_videos = [path for path in videos if path != video]
@@ -674,20 +670,6 @@ def _plan_episodes(
     return planned, already_placed, errors
 
 
-def _record_nfo_action(
-    result: MappedNFOResult,
-    video: Path,
-    action: Literal["created", "updated", "skipped"],
-) -> None:
-    nfo = video.with_suffix(".nfo")
-    if action == "created":
-        result.created.append(nfo)
-    elif action == "updated":
-        result.updated.append(nfo)
-    else:
-        result.skipped.append(nfo)
-
-
 def _place_nfo(
     video: Path,
     episode: EpisodeMapping,
@@ -782,35 +764,25 @@ def organize_mapped_series(
     original_language = episode_map.series.original_language
     subtitles = MappedSubtitleResult(placed=[], errors=[])
     nfos = MappedNFOResult(created=[], updated=[], skipped=[], errors=[])
+
+    def early_error(error_list: list[str]) -> MappedOrganizeResult:
+        return MappedOrganizeResult(
+            files_placed=[],
+            subtitles=subtitles,
+            nfos=nfos,
+            errors=error_list,
+            series_root=series_dir,
+        )
+
     part_errors = partial_staging_errors(source_root)
     if part_errors:
-        return MappedOrganizeResult(
-            files_placed=[],
-            subtitles=subtitles,
-            nfos=nfos,
-            errors=part_errors,
-            series_root=series_dir,
-        )
-
+        return early_error(part_errors)
     unmapped_errors = _unmapped_video_errors(source_root, episode_map)
     if unmapped_errors:
-        return MappedOrganizeResult(
-            files_placed=[],
-            subtitles=subtitles,
-            nfos=nfos,
-            errors=unmapped_errors,
-            series_root=series_dir,
-        )
-
+        return early_error(unmapped_errors)
     planned, already_placed, errors = _plan_episodes(source_root, library_root, episode_map)
     if errors:
-        return MappedOrganizeResult(
-            files_placed=[],
-            subtitles=subtitles,
-            nfos=nfos,
-            errors=errors,
-            series_root=series_dir,
-        )
+        return early_error(errors)
 
     file_ops = FileOps(dry_run=dry_run, transfer_mode=transfer_mode, logger=lambda _line: None)
     files_placed: list[tuple[Path, Path]] = []
@@ -820,28 +792,27 @@ def organize_mapped_series(
     collisions: list[dict[str, object]] = []
     locale_notes: list[dict[str, object]] = []
 
+    def attach_subtitles(item: _PlacedEpisode) -> list[Path]:
+        subtitle_result = place_episode_subtitles(
+            item.source,
+            item.destination,
+            dry_run=dry_run,
+            transfer_mode=transfer_mode,
+            original_language=original_language,
+        )
+        subtitles.placed.extend(subtitle_result.placed)
+        subtitles.errors.extend(subtitle_result.errors)
+        subtitles.unpaired.extend(subtitle_result.unpaired)
+        collisions.extend(subtitle_result.subtitle_collisions)
+        locale_notes.extend(subtitle_result.subtitle_locale_notes)
+        return [destination for _source, destination in subtitle_result.placed]
+
     for item in planned:
         try:
             if not item.destination.exists():
                 file_ops.move_file(item.source, item.destination)
             files_placed.append((item.source, item.destination))
-            subtitle_destinations: list[Path] = []
-            if place_subtitles:
-                subtitle_result = place_episode_subtitles(
-                    item.source,
-                    item.destination,
-                    dry_run=dry_run,
-                    transfer_mode=transfer_mode,
-                    original_language=original_language,
-                )
-                subtitles.placed.extend(subtitle_result.placed)
-                subtitles.errors.extend(subtitle_result.errors)
-                subtitles.unpaired.extend(subtitle_result.unpaired)
-                collisions.extend(subtitle_result.subtitle_collisions)
-                locale_notes.extend(subtitle_result.subtitle_locale_notes)
-                subtitle_destinations = [
-                    destination for _source, destination in subtitle_result.placed
-                ]
+            subtitle_destinations = attach_subtitles(item) if place_subtitles else []
             placed.append(item)
             subtitle_states.append(_episode_subtitle_state(item, subtitle_destinations))
         except (OSError, ValueError) as exc:
@@ -852,21 +823,7 @@ def organize_mapped_series(
         subtitle_destinations = []
         if place_subtitles and item.source.parent.is_dir():
             try:
-                subtitle_result = place_episode_subtitles(
-                    item.source,
-                    item.destination,
-                    dry_run=dry_run,
-                    transfer_mode=transfer_mode,
-                    original_language=original_language,
-                )
-                subtitles.placed.extend(subtitle_result.placed)
-                subtitles.errors.extend(subtitle_result.errors)
-                subtitles.unpaired.extend(subtitle_result.unpaired)
-                collisions.extend(subtitle_result.subtitle_collisions)
-                locale_notes.extend(subtitle_result.subtitle_locale_notes)
-                subtitle_destinations = [
-                    destination for _source, destination in subtitle_result.placed
-                ]
+                subtitle_destinations = attach_subtitles(item)
             except (OSError, ValueError) as exc:
                 errors.append(f"{item.episode.file}: {exc}")
         subtitle_states.append(_episode_subtitle_state(item, subtitle_destinations))
@@ -884,7 +841,9 @@ def organize_mapped_series(
     for item in (placed + already_placed) if generate_nfo else []:
         try:
             action = _place_nfo(item.destination, item.episode, dry_run=dry_run, force=force_nfo)
-            _record_nfo_action(nfos, item.destination, action)
+            nfo = item.destination.with_suffix(".nfo")
+            target = {"created": nfos.created, "updated": nfos.updated}.get(action, nfos.skipped)
+            target.append(nfo)
         except (OSError, ValueError) as exc:
             errors.append(f"{item.episode.file}: {exc}")
 

@@ -6,7 +6,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from media_curator.fileops import FileOps
 from media_curator.mapping import EpisodeMap
@@ -279,6 +279,34 @@ def _place_unit(
         result.placed.append((src, dest))
 
 
+def _claim_and_place(
+    file_ops: FileOps,
+    result: MappedSubtitleResult,
+    claimed: dict[Any, tuple[Path, ...]],
+    key: Any,
+    unit: _SubtitleUnit,
+    *,
+    video: Path,
+    names: tuple[str, ...],
+) -> None:
+    if key in claimed:
+        _record_collision(
+            result, video=video, previous=claimed[key], current=unit, normalized=names[0]
+        )
+        result.skipped.extend(unit.paths)
+        return
+    claimed[key] = unit.paths
+    _place_unit(file_ops, unit, destination_dir=video.parent, names=names, result=result)
+
+
+def _staged_subtitles(root: Path, under_subs: Any) -> list[Path]:
+    subtitles = sorted(
+        path for path in root.rglob("*") if path.is_file() and is_subtitle_candidate(path)
+    )
+    subtitles.sort(key=lambda path: not under_subs(path.relative_to(root)))
+    return subtitles
+
+
 def place_episode_subtitles(
     source_video: Path,
     destination_video: Path,
@@ -288,44 +316,25 @@ def place_episode_subtitles(
     original_language: str | None = None,
 ) -> MappedSubtitleResult:
     """Place subtitles beside one source video stem, normalized by locale tag."""
-    file_ops = FileOps(dry_run=dry_run, transfer_mode=transfer_mode, logger=lambda _line: None)
-    placed: list[tuple[Path, Path]] = []
-    errors: list[str] = []
     if not source_video.parent.is_dir():
-        return MappedSubtitleResult(placed=placed, errors=errors)
-
+        return MappedSubtitleResult(placed=[], errors=[])
+    file_ops = FileOps(dry_run=dry_run, transfer_mode=transfer_mode, logger=lambda _line: None)
     candidates = sorted(
         path
         for path in source_video.parent.iterdir()
         if path.is_file() and is_subtitle_candidate(path)
     )
     units, lone = _group_units(candidates)
-    result = MappedSubtitleResult(placed=placed, errors=errors, unpaired=list(lone))
+    result = MappedSubtitleResult(placed=[], errors=[], unpaired=list(lone))
     claimed: dict[tuple[str, ...], tuple[Path, ...]] = {}
     for unit in units:
         if not pairs_with_stem(unit.paths[0], source_video.stem):
             continue
         names, notes = _normalized_unit_names(unit, source_video.stem, original_language)
         _record_locale_notes(result, destination_video, notes)
-        if names in claimed:
-            _record_collision(
-                result,
-                video=destination_video,
-                previous=claimed[names],
-                current=unit,
-                normalized=names[0],
-            )
-            result.skipped.extend(unit.paths)
-            continue
-        claimed[names] = unit.paths
-        _place_unit(
-            file_ops,
-            unit,
-            destination_dir=destination_video.parent,
-            names=names,
-            result=result,
+        _claim_and_place(
+            file_ops, result, claimed, names, unit, video=destination_video, names=names
         )
-
     return result
 
 
@@ -341,10 +350,7 @@ def place_staged_subtitles(
 
     file_ops = FileOps(dry_run=dry_run, transfer_mode="move", logger=lambda _line: None)
     result = MappedSubtitleResult(placed=[], errors=[])
-    subtitles = sorted(
-        path for path in staging_root.rglob("*") if path.is_file() and is_subtitle_candidate(path)
-    )
-    subtitles.sort(key=lambda path: not under_subs(path.relative_to(staging_root)))
+    subtitles = _staged_subtitles(staging_root, under_subs)
     units, _lone = _group_units(subtitles)
     handled: set[Path] = set()
     claimed: dict[tuple[Path, tuple[str, ...]], tuple[Path, ...]] = {}
@@ -361,25 +367,15 @@ def place_staged_subtitles(
                 continue
             names, notes = _normalized_unit_names(unit, source_video.stem, original_language)
             _record_locale_notes(result, destination_video, notes)
-            key = (destination_video, names)
             handled.update(unit.paths)
-            if key in claimed:
-                _record_collision(
-                    result,
-                    video=destination_video,
-                    previous=claimed[key],
-                    current=unit,
-                    normalized=names[0],
-                )
-                result.skipped.extend(unit.paths)
-                continue
-            claimed[key] = unit.paths
-            _place_unit(
+            _claim_and_place(
                 file_ops,
+                result,
+                claimed,
+                (destination_video, names),
                 unit,
-                destination_dir=destination_video.parent,
+                video=destination_video,
                 names=names,
-                result=result,
             )
 
     result.unpaired = [subtitle for subtitle in subtitles if subtitle not in handled]
@@ -413,10 +409,7 @@ def place_movie_subtitles(
     video = videos[0]
     file_ops = FileOps(dry_run=dry_run, transfer_mode="move", logger=lambda _line: None)
     result = MappedSubtitleResult(placed=[], errors=[])
-    subtitles = sorted(
-        path for path in staging_root.rglob("*") if path.is_file() and is_subtitle_candidate(path)
-    )
-    subtitles.sort(key=lambda path: not under_subs(path.relative_to(staging_root)))
+    subtitles = _staged_subtitles(staging_root, under_subs)
     units, _lone = _group_units(subtitles)
     handled: set[Path] = set()
     claimed: dict[tuple[str, ...], tuple[Path, ...]] = {}
@@ -426,24 +419,7 @@ def place_movie_subtitles(
         names, notes = _normalized_unit_names(unit, video.stem, None)
         _record_locale_notes(result, video, notes)
         handled.update(unit.paths)
-        if names in claimed:
-            _record_collision(
-                result,
-                video=video,
-                previous=claimed[names],
-                current=unit,
-                normalized=names[0],
-            )
-            result.skipped.extend(unit.paths)
-            continue
-        claimed[names] = unit.paths
-        _place_unit(
-            file_ops,
-            unit,
-            destination_dir=movie_dir,
-            names=names,
-            result=result,
-        )
+        _claim_and_place(file_ops, result, claimed, names, unit, video=video, names=names)
 
     result.unpaired = [subtitle for subtitle in subtitles if subtitle not in handled]
     return result

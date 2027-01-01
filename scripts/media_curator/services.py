@@ -390,6 +390,19 @@ class TorrentStatus:
         """Whether the torrent is safe to organize."""
         return self.progress >= 1 and self.completion_on > 0 and self.state in _COMPLETE_STATES
 
+    def snapshot(self) -> dict[str, object]:
+        """JSON-safe torrent state shared by status and qbit list."""
+        return {
+            "hash": self.hash,
+            "name": self.name,
+            "state": self.state,
+            "progress": self.progress,
+            "completion_on": self.completion_on,
+            "content_path": self.content_path,
+            "size": self.size,
+            "complete": self.is_complete,
+        }
+
     @classmethod
     def from_dict(cls, value: dict[str, Any]) -> TorrentStatus:
         """Build a status from qBittorrent JSON."""
@@ -403,6 +416,19 @@ class TorrentStatus:
             size=int(value.get("size", 0)),
             save_path=str(value.get("save_path", "")),
         )
+
+
+def _json_list(body: bytes, label: str) -> list[Any]:
+    try:
+        value: Any = json.loads(body)
+    except json.JSONDecodeError as exc:
+        preview = body[:120].decode("utf-8", errors="replace")
+        raise QBitError(
+            f"qBittorrent returned a non-JSON response: {exc}; body starts with: {preview!r}"
+        ) from exc
+    if not isinstance(value, list):
+        raise QBitError(f"qBittorrent returned an invalid {label} list")
+    return value
 
 
 class QBitClient:
@@ -512,30 +538,13 @@ class QBitClient:
         path = "/api/v2/torrents/info"
         if hashes:
             path = f"{path}?{urlencode({'hashes': '|'.join(hashes)})}"
-        body = self._request(path)
-        try:
-            value: Any = json.loads(body)
-        except json.JSONDecodeError as exc:
-            preview = body[:120].decode("utf-8", errors="replace")
-            raise QBitError(
-                f"qBittorrent returned a non-JSON response: {exc}; body starts with: {preview!r}"
-            ) from exc
-        if not isinstance(value, list):
-            raise QBitError("qBittorrent returned an invalid torrent list")
+        value = _json_list(self._request(path), "torrent")
         return [TorrentStatus.from_dict(item) for item in value if isinstance(item, dict)]
 
     def torrent_files(self, torrent_hash: str) -> list[dict[str, Any]]:
         """List a torrent's files with selection priority (read-only)."""
         body = self._request(f"/api/v2/torrents/files?{urlencode({'hash': torrent_hash})}")
-        try:
-            value: Any = json.loads(body)
-        except json.JSONDecodeError as exc:
-            preview = body[:120].decode("utf-8", errors="replace")
-            raise QBitError(
-                f"qBittorrent returned a non-JSON response: {exc}; body starts with: {preview!r}"
-            ) from exc
-        if not isinstance(value, list):
-            raise QBitError("qBittorrent returned an invalid file list")
+        value = _json_list(body, "file")
         files: list[dict[str, Any]] = []
         for item in value:
             if not isinstance(item, dict):

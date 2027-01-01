@@ -126,24 +126,10 @@ def probe_available() -> bool:
     return "ffprobe" not in _missing_binaries()
 
 
-def probe_role(path: Path) -> MediaRole:
-    """Detect media role with ffprobe when available."""
-    ffprobe = shutil.which("ffprobe")
-    if ffprobe is None:
-        raise ClassificationError("ffprobe is required to validate unknown file types")
-
+def _ffprobe_json(ffprobe: str, path: Path, options: list[str], error: type[Exception]) -> Any:
     try:
         result = subprocess.run(
-            [
-                ffprobe,
-                "-v",
-                "error",
-                "-show_entries",
-                "stream=codec_type",
-                "-of",
-                "json",
-                str(path),
-            ],
+            [ffprobe, "-v", "error", *options, str(path)],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -152,16 +138,23 @@ def probe_role(path: Path) -> MediaRole:
             timeout=_PROBE_TIMEOUT,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise ClassificationError(f"ffprobe failed for {path}: {exc}") from exc
-
+        raise error(f"ffprobe failed for {path}: {exc}") from exc
     if result.returncode != 0:
-        raise ClassificationError(f"ffprobe failed for {path}: {result.stderr.strip()}")
-
+        raise error(f"ffprobe failed for {path}: {result.stderr.strip()}")
     try:
-        value: Any = json.loads(result.stdout)
+        return json.loads(result.stdout)
     except json.JSONDecodeError as exc:
-        raise ClassificationError(f"ffprobe returned invalid JSON for {path}") from exc
+        raise error(f"ffprobe returned invalid JSON for {path}") from exc
 
+
+def probe_role(path: Path) -> MediaRole:
+    """Detect media role with ffprobe when available."""
+    ffprobe = shutil.which("ffprobe")
+    if ffprobe is None:
+        raise ClassificationError("ffprobe is required to validate unknown file types")
+    value: Any = _ffprobe_json(
+        ffprobe, path, ["-show_entries", "stream=codec_type", "-of", "json"], ClassificationError
+    )
     if not isinstance(value, dict) or not isinstance(value.get("streams"), list):
         raise ClassificationError(f"ffprobe returned no streams for {path}")
 
@@ -199,36 +192,12 @@ def probe(path: Path) -> dict[str, object]:
     ffprobe = shutil.which("ffprobe")
     if ffprobe is None:
         raise InspectError("ffprobe is not available on PATH")
-
-    try:
-        result = subprocess.run(
-            [
-                ffprobe,
-                "-v",
-                "error",
-                "-print_format",
-                "json",
-                "-show_format",
-                "-show_streams",
-                str(path),
-            ],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            check=False,
-            timeout=_PROBE_TIMEOUT,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise InspectError(f"ffprobe failed for {path}: {exc}") from exc
-
-    if result.returncode != 0:
-        raise InspectError(f"ffprobe failed for {path}: {result.stderr.strip()}")
-
-    try:
-        value: Any = json.loads(result.stdout)
-    except json.JSONDecodeError as exc:
-        raise InspectError(f"ffprobe returned invalid JSON for {path}") from exc
+    value: Any = _ffprobe_json(
+        ffprobe,
+        path,
+        ["-print_format", "json", "-show_format", "-show_streams"],
+        InspectError,
+    )
     if not isinstance(value, dict):
         raise InspectError(f"ffprobe returned no data for {path}")
 
