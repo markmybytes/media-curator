@@ -73,10 +73,9 @@ class StageResult:
 
 def existing_ancestor(path: Path) -> Path:
     """Return ``path`` or its nearest existing ancestor for disk usage queries."""
-    current = path
-    while not current.exists() and current.parent != current:
-        current = current.parent
-    return current
+    while not path.exists() and path.parent != path:
+        path = path.parent
+    return path
 
 
 def _collision_errors(pairs: list[tuple[Path, Path]], dst_root: Path) -> list[str]:
@@ -89,7 +88,6 @@ def _collision_errors(pairs: list[tuple[Path, Path]], dst_root: Path) -> list[st
             errors.append(f"Destination case-fold collision: {previous} and {dst}")
         else:
             seen[key] = dst
-
     if dst_root.exists():
         existing = {str(path).casefold(): path for path in dst_root.rglob("*") if path.is_file()}
         for _src, dst in pairs:
@@ -112,46 +110,38 @@ def stage_copy(
     src_root = Path(source)
     dst_root = Path(staging_root)
     result = StageResult()
-
     if src_root.is_symlink():
         result.errors.append(f"Symlink source not staged: {src_root}")
         return result
-
     if not src_root.exists():
         result.errors.append(f"Source not found: {src_root}")
         return result
-
     pairs: list[tuple[Path, Path]] = []
     if src_root.is_dir():
         for path in sorted(src_root.rglob("*")):
             if path.is_symlink():
                 result.errors.append(f"Symlink not staged: {path}")
-                continue
-            if path.is_file():
+            elif path.is_file():
                 pairs.append((path, dst_root / path.relative_to(src_root)))
     else:
         pairs = [(src_root, dst_root / src_root.name)]
-
     collisions = _collision_errors(pairs, dst_root)
     if collisions:
         result.errors.extend(collisions)
         return result
-
     to_copy: list[tuple[Path, Path]] = []
     for src, dst in pairs:
-        if dst.exists():
-            src_size = src.stat().st_size
-            dst_size = dst.stat().st_size
-            if src_size == dst_size:
-                result.skipped.append((src, dst))
-            else:
-                result.errors.append(
-                    f"Destination exists with different size: {dst} "
-                    f"(source {src_size}, destination {dst_size})"
-                )
+        if not dst.exists():
+            to_copy.append((src, dst))
             continue
-        to_copy.append((src, dst))
-
+        src_size, dst_size = src.stat().st_size, dst.stat().st_size
+        if src_size == dst_size:
+            result.skipped.append((src, dst))
+        else:
+            result.errors.append(
+                f"Destination exists with different size: {dst} "
+                f"(source {src_size}, destination {dst_size})"
+            )
     if to_copy:
         total = sum(src.stat().st_size for src, _ in to_copy)
         free = shutil.disk_usage(existing_ancestor(dst_root)).free
@@ -160,7 +150,6 @@ def stage_copy(
                 f"Insufficient disk space at {dst_root}: need {total} bytes, {free} free"
             )
             return result
-
     for src, dst in to_copy:
         part = dst.with_name(dst.name + PART_SUFFIX)
         try:
@@ -174,11 +163,9 @@ def stage_copy(
             if not dry_run:
                 part.unlink(missing_ok=True)
             result.errors.append(f"Failed to copy {src} -> {dst}: {exc}")
-
     if job_path is not None and not dry_run and not result.errors:
         job.set_stage(job_path, "stage")
         job.update(job_path, source_path=str(src_root))
-
     return result
 
 
@@ -204,18 +191,11 @@ def generate_nfo_content(
     unique_id = (
         f'<uniqueid type="tmdb">{tmdb_episode_id}</uniqueid>' if tmdb_episode_id is not None else ""
     )
-    episode_end_tag = (
-        f"<episodenumberend>{episode_end}</episodenumberend>" if episode_end is not None else ""
-    )
+    end = f"<episodenumberend>{episode_end}</episodenumberend>" if episode_end is not None else ""
     return (
-        '<?xml version="1.0" encoding="utf-8" standalone="yes"?>'
-        "<episodedetails>"
-        f"<title>{escape(title)}</title>"
-        f"<episode>{episode}</episode>"
-        f"{episode_end_tag}"
-        f"<season>{season}</season>"
-        f"{unique_id}"
-        "</episodedetails>"
+        '<?xml version="1.0" encoding="utf-8" standalone="yes"?><episodedetails>'
+        f"<title>{escape(title)}</title><episode>{episode}</episode>{end}"
+        f"<season>{season}</season>{unique_id}</episodedetails>"
     )
 
 
@@ -229,16 +209,14 @@ def write_episode_nfo(
     """Write one episode NFO and report the action taken."""
     if not video.is_file():
         raise FileNotFoundError(video)
-
     nfo_path = video.with_suffix(".nfo")
     exists = nfo_path.exists()
     if exists and not force:
         return "skipped"
-
     content = generate_nfo_content(
-        title=episode.title,
-        season=episode.season,
-        episode=episode.episode,
+        episode.title,
+        episode.season,
+        episode.episode,
         tmdb_episode_id=episode.tmdb_episode_id,
         episode_end=episode.episode_end,
     )
@@ -260,7 +238,6 @@ def generate_mapped_episode_nfos(
     updated: list[Path] = []
     skipped: list[Path] = []
     errors: list[str] = []
-
     for episode in episode_map.episodes:
         video = (root / episode.file).resolve()
         nfo_path = video.with_suffix(".nfo")
@@ -270,14 +247,7 @@ def generate_mapped_episode_nfos(
         except (OSError, ValueError) as exc:
             errors.append(f"{episode.file}: {exc}")
             continue
-
-        if action == "created":
-            created.append(nfo_path)
-        elif action == "updated":
-            updated.append(nfo_path)
-        else:
-            skipped.append(nfo_path)
-
+        {"created": created, "updated": updated}.get(action, skipped).append(nfo_path)
     return MappedNFOResult(created=created, updated=updated, skipped=skipped, errors=errors)
 
 
@@ -293,17 +263,12 @@ def under_subs(relative: Path) -> bool:
 
 def folder_name_error(folder_name: str) -> str | None:
     """Return an error message unless the name is one safe path component."""
-    if not folder_name.strip() or folder_name in {".", ".."}:
-        return f"Invalid movie folder name: {folder_name!r}"
-    if folder_name != folder_name.rstrip(" ."):
-        return f"Invalid movie folder name: {folder_name!r}"
-    if folder_name.split(".")[0].upper() in _DEVICE_NAMES:
-        return f"Invalid movie folder name: {folder_name!r}"
-    if "\x00" in folder_name or any(
-        char in _RESERVED_CHARS or char in _SEPARATORS for char in folder_name
-    ):
-        return f"Invalid movie folder name: {folder_name!r}"
-    return None
+    invalid = not folder_name.strip() or folder_name in {".", ".."}
+    invalid = invalid or folder_name != folder_name.rstrip(" .")
+    invalid = invalid or folder_name.split(".")[0].upper() in _DEVICE_NAMES
+    invalid = invalid or "\x00" in folder_name
+    invalid = invalid or any(c in _RESERVED_CHARS or c in _SEPARATORS for c in folder_name)
+    return f"Invalid movie folder name: {folder_name!r}" if invalid else None
 
 
 def _files(root: Path) -> list[Path]:
@@ -318,10 +283,7 @@ def existing_destination(destination: Path) -> Path | None:
     if not parent.is_dir():
         return None
     folded = destination.name.casefold()
-    for entry in sorted(parent.iterdir()):
-        if entry.name.casefold() == folded:
-            return entry
-    return None
+    return next((e for e in sorted(parent.iterdir()) if e.name.casefold() == folded), None)
 
 
 def partial_staging_errors(source_root: Path) -> list[str]:
@@ -340,9 +302,7 @@ def has_subtitle_sidecar(video: Path, subtitle_destinations: Sequence[Path] = ()
         for destination in subtitle_destinations
     ):
         return True
-    if not video.parent.is_dir():
-        return False
-    return any(
+    return video.parent.is_dir() and any(
         entry.is_file() and is_subtitle_candidate(entry) and pairs_with_stem(entry, video.stem)
         for entry in video.parent.iterdir()
     )
@@ -367,11 +327,10 @@ def subtitle_state_label(probe: Path, *, has_sidecar: bool) -> str:
         return "uninferable"
     if track.state == "inferred":
         return "inferred"
-    if track.state == "verified":
-        count = _embedded_count(track.reason)
-        if count is not None:
-            return "verified" if count > 0 else "absent"
-    return "uninferable"
+    count = _embedded_count(track.reason) if track.state == "verified" else None
+    if count is None:
+        return "uninferable"
+    return "verified" if count > 0 else "absent"
 
 
 @dataclass(frozen=True)
@@ -418,15 +377,12 @@ def organize_movie(
         return _movie_error([error])
     source_root = source_root.resolve()
     library_root = library_root.resolve()
-    part_errors = partial_staging_errors(source_root)
-    if part_errors:
+    if part_errors := partial_staging_errors(source_root):
         return _movie_error(part_errors)
-
     files = _files(source_root)
     videos = [path for path in files if is_video(path)]
     if not videos:
         return _movie_error(["Expected exactly one video, no main video found"])
-
     extra_videos: list[Path] = []
     if len(videos) == 1:
         video = videos[0]
@@ -453,21 +409,15 @@ def organize_movie(
                     f"video in the source tree; videos present: {known}"
                 ]
             )
-
     movie_dir = library_root / folder_name
     destination_video = movie_dir / video.name
     result = MovieOrganizeResult(
-        files_placed=[],
-        extras=[],
-        errors=[],
-        movie_root=movie_dir,
-        extra_videos=[path.name for path in extra_videos],
+        [], [], [], movie_root=movie_dir, extra_videos=[path.name for path in extra_videos]
     )
     existing_video = existing_destination(destination_video)
     if existing_video is not None and not video.samefile(existing_video):
         result.errors.append(f"Destination conflict: {existing_video}")
         return result
-
     file_ops = FileOps(dry_run=dry_run, transfer_mode="move", logger=lambda _line: None)
     if existing_video is None:
         try:
@@ -476,7 +426,6 @@ def organize_movie(
             result.errors.append(f"{video.name}: {exc}")
             return result
     result.files_placed.append((video, destination_video))
-
     subtitles = _provided_subtitles(video) if place_subtitles else []
     paired: list[tuple[Path, str]] = []
     for subtitle in subtitles:
@@ -515,7 +464,6 @@ def organize_movie(
             result.subtitles_placed.append((subtitle, destination))
         except OSError as exc:
             result.subtitle_errors.append(f"{subtitle.name}: {exc}")
-
     for path in files:
         if path == video or path in subtitles:
             continue
@@ -536,7 +484,6 @@ def organize_movie(
             result.extras.append((path, destination))
         except OSError as exc:
             result.errors.append(f"{relative}: {exc}")
-
     probe = destination_video if destination_video.is_file() else video
     placed = [destination for _source, destination in result.subtitles_placed]
     state = subtitle_state_label(probe, has_sidecar=has_subtitle_sidecar(destination_video, placed))
@@ -601,11 +548,9 @@ def _unmapped_video_errors(source_root: Path, episode_map: EpisodeMap) -> list[s
 
 
 def _validate_video(source: Path) -> None:
-    classification = classify_extension(source)
-    if classification.role is MediaRole.UNKNOWN:
-        if probe_role(source) is not MediaRole.VIDEO:
-            raise ValueError(f"mapped file is not a video: {source.name}")
-    elif classification.role is not MediaRole.VIDEO:
+    role = classify_extension(source).role
+    unknown = role is MediaRole.UNKNOWN and probe_role(source) is not MediaRole.VIDEO
+    if unknown or (role is not MediaRole.UNKNOWN and role is not MediaRole.VIDEO):
         raise ValueError(f"mapped file is not a video: {source.name}")
 
 
@@ -619,7 +564,6 @@ def _plan_episodes(
     errors: list[str] = []
     series_dir = library_root / series_directory_name(episode_map.series)
     claimed: dict[tuple[str, str], Path] = {}
-
     for episode in episode_map.episodes:
         source = (source_root / episode.file).resolve()
         try:
@@ -627,7 +571,6 @@ def _plan_episodes(
         except ValueError:
             errors.append(f"Mapped file escapes source root: {episode.file}")
             continue
-
         destination = series_dir / f"Season {episode.season:02d}" / source.name
         key = (str(destination.parent).casefold(), destination.name.casefold())
         if key in claimed:
@@ -645,13 +588,11 @@ def _plan_episodes(
             else:
                 errors.append(f"Destination conflict: {existing}")
             continue
-
         try:
             _validate_video(source)
         except (OSError, ValueError) as exc:
             errors.append(f"{episode.file}: {exc}")
             continue
-
         if existing is not None:
             if not source.samefile(existing):
                 errors.append(f"Destination conflict: {existing}")
@@ -659,23 +600,7 @@ def _plan_episodes(
             destination = existing
         claimed[key] = destination
         planned.append(_PlacedEpisode(source=source, destination=destination, episode=episode))
-
     return planned, already_placed, errors
-
-
-def _place_nfo(
-    video: Path,
-    episode: EpisodeMapping,
-    *,
-    dry_run: bool,
-    force: bool,
-) -> Literal["created", "updated", "skipped"]:
-    if dry_run:
-        nfo = video.with_suffix(".nfo")
-        if nfo.exists() and not force:
-            return "skipped"
-        return "updated" if nfo.exists() else "created"
-    return write_episode_nfo(video, episode, dry_run=dry_run, force=force)
 
 
 def _episode_subtitle_state(
@@ -697,35 +622,30 @@ def _archive_extras(
     exclude_subtitles: bool = False,
 ) -> tuple[list[tuple[Path, Path]], list[str]]:
     file_ops = FileOps(dry_run=dry_run, transfer_mode="move", logger=lambda _line: None)
-    excluded = {item.source for item in placed}
-    excluded.update(source for source, _destination in subtitles_placed)
+    excluded = {item.source for item in placed} | {src for src, _dst in subtitles_placed}
     episode_nfos = {
         item.source.with_suffix(".nfo"): item.destination.with_suffix(".nfo") for item in placed
     }
     stems_by_parent: dict[Path, set[str]] = {}
     for item in placed:
         stems_by_parent.setdefault(item.source.parent, set()).add(item.source.stem)
-
     extras: list[tuple[Path, Path]] = []
     errors: list[str] = []
     for path in sorted(source_root.rglob("*")):
         if not path.is_file() or path in excluded:
             continue
         relative = path.relative_to(source_root)
-        if under_subs(relative):
-            continue
-        if exclude_subtitles and is_subtitle_candidate(path):
+        if under_subs(relative) or (exclude_subtitles and is_subtitle_candidate(path)):
             continue
         if is_subtitle_candidate(path) and any(
             pairs_with_stem(path, stem) for stem in stems_by_parent.get(path.parent, ())
         ):
             continue
-        if is_artwork(path):
-            destination = series_dir / path.name
-        elif path in episode_nfos:
-            destination = episode_nfos[path]
-        else:
-            destination = series_dir / EXTRA_DIR / relative
+        destination = (
+            series_dir / path.name
+            if is_artwork(path)
+            else episode_nfos.get(path, series_dir / EXTRA_DIR / relative)
+        )
         if destination.exists():
             continue
         try:
@@ -733,7 +653,6 @@ def _archive_extras(
             extras.append((path, destination))
         except OSError as exc:
             errors.append(f"{relative}: {exc}")
-
     return extras, errors
 
 
@@ -757,24 +676,15 @@ def organize_mapped_series(
     nfos = MappedNFOResult(created=[], updated=[], skipped=[], errors=[])
 
     def early_error(error_list: list[str]) -> MappedOrganizeResult:
-        return MappedOrganizeResult(
-            files_placed=[],
-            subtitles=subtitles,
-            nfos=nfos,
-            errors=error_list,
-            series_root=series_dir,
-        )
+        return MappedOrganizeResult([], subtitles, nfos, error_list, series_root=series_dir)
 
-    part_errors = partial_staging_errors(source_root)
-    if part_errors:
+    if part_errors := partial_staging_errors(source_root):
         return early_error(part_errors)
-    unmapped_errors = _unmapped_video_errors(source_root, episode_map)
-    if unmapped_errors:
+    if unmapped_errors := _unmapped_video_errors(source_root, episode_map):
         return early_error(unmapped_errors)
     planned, already_placed, errors = _plan_episodes(source_root, library_root, episode_map)
     if errors:
         return early_error(errors)
-
     file_ops = FileOps(dry_run=dry_run, transfer_mode=transfer_mode, logger=lambda _line: None)
     files_placed: list[tuple[Path, Path]] = []
     placed: list[_PlacedEpisode] = []
@@ -808,7 +718,6 @@ def organize_mapped_series(
             subtitle_states.append(_episode_subtitle_state(item, subtitle_destinations))
         except (OSError, ValueError) as exc:
             errors.append(f"{item.episode.file}: {exc}")
-
     for item in already_placed:
         repaired_pairs.append((item.source, item.destination))
         subtitle_destinations = []
@@ -818,7 +727,6 @@ def organize_mapped_series(
             except (OSError, ValueError) as exc:
                 errors.append(f"{item.episode.file}: {exc}")
         subtitle_states.append(_episode_subtitle_state(item, subtitle_destinations))
-
     extras, extra_errors = _archive_extras(
         source_root,
         series_dir,
@@ -828,28 +736,31 @@ def organize_mapped_series(
         exclude_subtitles=not place_subtitles,
     )
     errors.extend(extra_errors)
-
     for item in (placed + already_placed) if generate_nfo else []:
         try:
-            action = _place_nfo(item.destination, item.episode, dry_run=dry_run, force=force_nfo)
             nfo = item.destination.with_suffix(".nfo")
-            target = {"created": nfos.created, "updated": nfos.updated}.get(action, nfos.skipped)
-            target.append(nfo)
+            if dry_run:
+                if nfo.exists() and not force_nfo:
+                    action = "skipped"
+                else:
+                    action = "updated" if nfo.exists() else "created"
+            else:
+                action = write_episode_nfo(item.destination, item.episode, force=force_nfo)
+            {"created": nfos.created, "updated": nfos.updated}.get(action, nfos.skipped).append(nfo)
         except (OSError, ValueError) as exc:
             errors.append(f"{item.episode.file}: {exc}")
-
     errors.extend(subtitles.errors)
     return MappedOrganizeResult(
-        files_placed=files_placed,
-        subtitles=subtitles,
-        nfos=nfos,
-        errors=errors,
-        extras=extras,
-        series_root=series_dir,
-        already_placed=repaired_pairs,
-        subtitle_states=subtitle_states,
-        subtitle_collisions=collisions,
-        subtitle_locale_notes=locale_notes,
+        files_placed,
+        subtitles,
+        nfos,
+        errors,
+        extras,
+        series_dir,
+        repaired_pairs,
+        subtitle_states,
+        collisions,
+        locale_notes,
     )
 
 
@@ -861,31 +772,45 @@ class VerificationResult:
     errors: list[str]
 
 
+def _episode_end_error(nfo: Path, end: int | None, text: str | None) -> str | None:
+    if end is None:
+        return (
+            f"NFO mismatch {nfo}: episodenumberend={text!r}, expected no tag"
+            if text is not None
+            else None
+        )
+    if text is None:
+        return f"NFO mismatch {nfo}: episodenumberend missing, expected {end!r}"
+    try:
+        parsed = int(text.strip())
+    except ValueError:
+        return f"NFO mismatch {nfo}: episodenumberend={text!r}, expected integer"
+    if parsed != end:
+        return f"NFO mismatch {nfo}: episodenumberend={parsed!r}, expected {end!r}"
+    return None
+
+
 def verify_mapped_library(candidate_root: Path, episode_map: EpisodeMap) -> VerificationResult:
     """Verify expected video paths and NFO contents in one series candidate root."""
     candidate_root = candidate_root.resolve()
     series_dir = candidate_root
     checked: list[str] = []
     errors: list[str] = []
-
     for episode in episode_map.episodes:
         video = series_dir / f"Season {episode.season:02d}" / Path(episode.file).name
         checked.append(str(video))
         if not video.is_file():
             errors.append(f"Missing video: {video}")
             continue
-
         nfo = video.with_suffix(".nfo")
         if not nfo.is_file():
             errors.append(f"Missing NFO: {nfo}")
             continue
-
         try:
             root = ET.parse(nfo).getroot()
         except (ET.ParseError, OSError) as exc:
             errors.append(f"Invalid NFO {nfo}: {exc}")
             continue
-
         expected = {
             "title": episode.title,
             "season": str(episode.season),
@@ -896,36 +821,13 @@ def verify_mapped_library(candidate_root: Path, episode_map: EpisodeMap) -> Veri
                 errors.append(
                     f"NFO mismatch {nfo}: {tag}={root.findtext(tag)!r}, expected {value!r}"
                 )
-
-        episode_end_text = root.findtext("episodenumberend")
-        if episode.episode_end is None:
-            if episode_end_text is not None:
-                errors.append(
-                    f"NFO mismatch {nfo}: episodenumberend={episode_end_text!r}, expected no tag"
-                )
-        elif episode_end_text is None:
-            errors.append(
-                f"NFO mismatch {nfo}: episodenumberend missing, expected {episode.episode_end!r}"
-            )
-        else:
-            try:
-                parsed_end = int(episode_end_text.strip())
-            except ValueError:
-                errors.append(
-                    f"NFO mismatch {nfo}: episodenumberend={episode_end_text!r}, expected integer"
-                )
-            else:
-                if parsed_end != episode.episode_end:
-                    errors.append(
-                        f"NFO mismatch {nfo}: episodenumberend={parsed_end!r}, "
-                        f"expected {episode.episode_end!r}"
-                    )
-
+        end_error = _episode_end_error(nfo, episode.episode_end, root.findtext("episodenumberend"))
+        if end_error is not None:
+            errors.append(end_error)
         if episode.tmdb_episode_id is not None:
             unique_id = root.find("uniqueid[@type='tmdb']")
             if unique_id is None or unique_id.text != str(episode.tmdb_episode_id):
                 errors.append(f"NFO mismatch {nfo}: tmdb episode id")
-
     return VerificationResult(checked=checked, errors=errors)
 
 

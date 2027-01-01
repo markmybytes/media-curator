@@ -60,7 +60,7 @@ type CLIArgs = Sequence[str] | None
 type Handler = Callable[[argparse.Namespace], int]
 type Entry = tuple[Any, ...]
 
-NOTION_STATUS_CHOICES = ("Downloading", "Organizing", "Blocked")
+
 JOB_SUFFIX_PATTERN = re.compile(r"^[a-z0-9]{1,8}(-[a-z0-9]{1,8})*$")
 JOB_SUFFIX_MAX_LENGTH = 16
 
@@ -151,13 +151,6 @@ def _argument(token: str) -> tuple[tuple[str, ...], dict[str, Any]]:
     return (name,), kwargs
 
 
-def _entry(raw: tuple[Any, ...]) -> Entry:
-    name, help_text, third, fourth = raw
-    if callable(third):
-        return (name, help_text, third, tuple(map(_argument, fourth.split())))
-    return (name, help_text, third, tuple(_entry(child) for child in fourth))
-
-
 def _add_entry(subparsers: Any, entry: Entry) -> None:
     name, help_text, third, fourth = entry
     parser = subparsers.add_parser(name, help=help_text, description=help_text, allow_abbrev=False)
@@ -182,8 +175,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--version", action="version", version=__version__, help="Show the version and exit"
     )
     subparsers = parser.add_subparsers(dest="command")
-    for raw in _COMMANDS:
-        _add_entry(subparsers, _entry(raw))
+    for entry in _COMMANDS:
+        _add_entry(subparsers, entry)
     return parser
 
 
@@ -227,6 +220,24 @@ def _emit_job(payload: dict[str, Any], job_path: Path | None) -> None:
 def _record_history(job_path: Path, task: str, detail: str) -> None:
     job.append_history(job_path, task=task, detail=detail, outcome="ok")
     job.stamp_host(job_path)
+
+
+def _guard_job(args: argparse.Namespace) -> tuple[Path, dict[str, Any]]:
+    job_path: Path = args.job
+    return job_path, job.guard_host(job_path)
+
+
+def _finish_job(args, job_path, payload, errors, fields=None, task=None, detail=""):
+    _emit_job(payload, job_path)
+    if errors:
+        return 1
+    if getattr(args, "dry_run", False):
+        return 0
+    if fields is not None:
+        job.update(job_path, **fields)
+    if task is not None:
+        _record_history(job_path, task, detail)
+    return 0
 
 
 def _runtime_root(args: argparse.Namespace) -> Path | None:
@@ -283,32 +294,25 @@ def _run_qbit_list(args: argparse.Namespace) -> int:
     torrents = qbit_client().torrents(args.hash or None)
     if args.complete:
         torrents = [torrent for torrent in torrents if torrent.is_complete]
-    output.emit(
-        {
-            "torrents": [
-                {**torrent.snapshot(), "save_path": torrent.save_path} for torrent in torrents
-            ]
-        }
-    )
+    rows = [{**torrent.snapshot(), "save_path": torrent.save_path} for torrent in torrents]
+    output.emit({"torrents": rows})
     return 0
 
 
 def _run_qbit_export(args: argparse.Namespace) -> int:
-    archive_path: Path | None = None
-    if args.archive_dir is not None:
-        archive_path = args.archive_dir / f"{args.hash[:12]}.torrent"
+    archive = args.archive_dir / f"{args.hash[:12]}.torrent" if args.archive_dir else None
+    if not args.dry_run:
+        qbit_client().export_torrent(args.hash, args.destination)
+        if archive is not None:
+            atomic_write_bytes(archive, args.destination.read_bytes())
+    payload: dict[str, Any] = {"exported": str(args.destination)}
+    if archive is not None:
+        payload["archived"] = str(archive)
     if args.dry_run:
-        planned: dict[str, Any] = {"exported": str(args.destination)}
-        if archive_path is not None:
-            planned["archived"] = str(archive_path)
-        output.emit({"dry_run": True, "hash": args.hash, "planned": planned})
-        return 0
-    qbit_client().export_torrent(args.hash, args.destination)
-    payload: dict[str, Any] = {"exported": str(args.destination), "hash": args.hash}
-    if archive_path is not None:
-        atomic_write_bytes(archive_path, args.destination.read_bytes())
-        payload["archived"] = str(archive_path)
-    output.emit(payload)
+        output.emit({"dry_run": True, "hash": args.hash, "planned": payload})
+    else:
+        payload["hash"] = args.hash
+        output.emit(payload)
     return 0
 
 
@@ -319,11 +323,8 @@ def _run_qbit_files(args: argparse.Namespace) -> int:
 
 
 def _notion_filter(args: argparse.Namespace) -> dict[str, Any] | None:
-    conditions: list[dict[str, Any]] = []
-    if args.status:
-        conditions.append({"property": "Status", "select": {"equals": args.status}})
-    if args.destination:
-        conditions.append({"property": "Destination", "select": {"equals": args.destination}})
+    values = (("Status", args.status), ("Destination", args.destination))
+    conditions = [{"property": p, "select": {"equals": v}} for p, v in values if v]
     if not conditions:
         return None
     return conditions[0] if len(conditions) == 1 else {"and": conditions}
@@ -408,16 +409,11 @@ def _run_probe(args: argparse.Namespace) -> int:
 
 def _run_frames(args: argparse.Namespace) -> int:
     path: Path = args.file
-    out_dir: Path = (
-        args.out
-        if args.out is not None
-        else Path(tempfile.gettempdir()) / "media-curator-frames" / path.stem
-    )
+    out_dir = args.out or Path(tempfile.gettempdir()) / "media-curator-frames" / path.stem
     runtime: float | None = args.runtime
     if runtime is None:
-        info = probe(path)
-        runtime_value = info.get("runtime_seconds")
-        runtime = runtime_value if isinstance(runtime_value, float) else None
+        value = probe(path).get("runtime_seconds")
+        runtime = value if isinstance(value, float) else None
     outputs = frames(path, args.at, out_dir, runtime_seconds=runtime)
     output.emit({"frames": output.path_list(outputs)})
     return 0
@@ -432,30 +428,25 @@ def _run_context_init(args: argparse.Namespace) -> int:
 
 
 def _run_status(args: argparse.Namespace) -> int:
-    notion = None
-    data_source_id = None
+    notion = data_source_id = None
     qbit = None
     source_errors: list[str] = []
     if args.source in ("all", "notion"):
         try:
-            notion = notion_client()
-            data_source_id = notion_data_source_id()
+            notion, data_source_id = notion_client(), notion_data_source_id()
         except ValueError as exc:
-            notion = None
-            data_source_id = None
+            notion = data_source_id = None
             source_errors.append(str(exc))
     if args.source in ("all", "qbittorrent"):
         try:
             qbit = qbit_client()
         except ValueError as exc:
             source_errors.append(str(exc))
-
     runtime_root = _runtime_root(args)
     if args.source in ("all", "job") and args.job is None and runtime_root is None:
         source_errors.append(
             "job source requires --job, --runtime-root or runtime_root in config.json"
         )
-
     status_args: dict[str, Any] = {
         "runtime_root": runtime_root,
         "job_path": args.job,
@@ -540,7 +531,6 @@ def _run_task_sync(args: argparse.Namespace) -> int:
     if source_errors:
         output.emit({"errors": source_errors})
         return 1
-
     job_paths = _sync_job_paths(args.job, runtime_root)
     for path in job_paths:
         try:
@@ -549,21 +539,17 @@ def _run_task_sync(args: argparse.Namespace) -> int:
             if "was last mutated" in str(exc):
                 output.emit({"errors": [str(exc)]})
                 return 1
-
-    notion = notion_client()
-    data_source_id = notion_data_source_id()
-    qbit = qbit_client()
+    notion, data_source_id = notion_client(), notion_data_source_id()
     report = collect_status(
         runtime_root=runtime_root,
         job_path=args.job,
         notion_client=notion,
-        qbit_client=qbit,
+        qbit_client=qbit_client(),
         data_source_id=data_source_id,
     )
     if report.errors:
         output.emit(report.to_dict())
         return 1
-
     result = sync_status(report, notion, dry_run=args.dry_run)
     if not args.dry_run:
         for path in job_paths:
@@ -579,16 +565,14 @@ def _run_task_sync(args: argparse.Namespace) -> int:
 def _subtitle_job(
     args: argparse.Namespace, job_path: Path, result: MappedSubtitleResult, mapping: Path | None
 ) -> int:
-    _emit_job(_subtitles_payload(result), job_path)
-    if result.errors or result.unpaired:
-        return 1
-    if not args.dry_run:
-        fields: dict[str, Any] = {"subtitle_status": "complete"}
-        if mapping is not None:
-            fields["episode_map_path"] = str(mapping.resolve())
-        job.update(job_path, **fields)
-        _record_history(job_path, "subtitles", f"{args.staging_root} -> {args.candidate_root}")
-    return 0
+    fields: dict[str, Any] = {"subtitle_status": "complete"}
+    if mapping is not None:
+        fields["episode_map_path"] = str(mapping.resolve())
+    payload = _subtitles_payload(result)
+    detail = f"{args.staging_root} -> {args.candidate_root}"
+    return _finish_job(
+        args, job_path, payload, result.errors or result.unpaired, fields, "subtitles", detail
+    )
 
 
 def _run_subtitles(args: argparse.Namespace) -> int:
@@ -637,8 +621,7 @@ def _run_subtitles_movie(args: argparse.Namespace) -> int:
 
 
 def _run_stage(args: argparse.Namespace) -> int:
-    job_path: Path = args.job
-    state = job.guard_host(job_path)
+    job_path, state = _guard_job(args)
     job.ensure_root(state, "staging_root", args.staging_root)
     result = stage_copy(
         args.source_path, args.staging_root, dry_run=args.dry_run, job_path=job_path
@@ -648,10 +631,8 @@ def _run_stage(args: argparse.Namespace) -> int:
         "skipped": _pairs(result.skipped),
         "errors": result.errors,
     }
-    _emit_job(payload, job_path)
-    if not args.dry_run and not result.errors:
-        _record_history(job_path, "stage", f"{args.source_path} -> {args.staging_root}")
-    return 1 if result.errors else 0
+    detail = f"{args.source_path} -> {args.staging_root}"
+    return _finish_job(args, job_path, payload, result.errors, None, "stage", detail)
 
 
 def _validate_bind_args(args: argparse.Namespace) -> None:
@@ -669,23 +650,18 @@ def _validate_bind_args(args: argparse.Namespace) -> None:
         raise ValueError(
             f"--library-root does not exist or is not a directory: {args.library_root}"
         )
-    if args.source_path is not None:
-        if not str(args.source_path).strip():
-            raise ValueError("source_path must not be empty")
-        if not Path(args.source_path).expanduser().exists():
-            raise ValueError(f"--source-path does not exist on this host: {args.source_path}")
+    if args.source_path is not None and not str(args.source_path).strip():
+        raise ValueError("source_path must not be empty")
+    if args.source_path is not None and not Path(args.source_path).expanduser().exists():
+        raise ValueError(f"--source-path does not exist on this host: {args.source_path}")
 
 
 def _run_bind(args: argparse.Namespace) -> int:
     _validate_bind_args(args)
     job_id = job.job_id_for(args.qbit_hash, args.job_suffix)
     resolved_runtime_root = Path(args.runtime_root).expanduser().resolve()
-    job_path: Path | None = args.job
-    if job_path is None:
-        job_path = job.job_path(resolved_runtime_root, job_id)
-    staging_root: Path | None = args.staging_root
-    if staging_root is None:
-        staging_root = job.staging_dir(resolved_runtime_root, job_id)
+    job_path = args.job or job.job_path(resolved_runtime_root, job_id)
+    staging_root = args.staging_root or job.staging_dir(resolved_runtime_root, job_id)
     if job_path.exists():
         job.guard_host(job_path)
     fields: dict[str, Any] = {
@@ -699,54 +675,49 @@ def _run_bind(args: argparse.Namespace) -> int:
         "tmdb_id": args.tmdb_id,
         "job_id": job_id,
     }
-    if args.dry_run:
-        state = job.merge(job_path, **fields)
-    else:
-        state = job.bind(job_path, **fields)
+    state = job.merge(job_path, **fields) if args.dry_run else job.bind(job_path, **fields)
+    if not args.dry_run:
         _record_history(job_path, "bind", f"qbit_hash={args.qbit_hash} job_id={job_id}")
     output.emit({**state, "job_path": str(job_path), "dry_run": args.dry_run})
     return 0
 
 
 def _finish_deploy(
-    job_path: Path, state: dict[str, Any], root_field: str, root: str, task: str, destination: Path
-) -> None:
-    job.update(
-        job_path,
-        **{root_field: root},
-        stage=_stage_at_least(state["stage"], "done"),
-    )
+    args: argparse.Namespace,
+    job_path: Path,
+    state: dict[str, Any],
+    result: Any,
+    payload: dict[str, Any],
+    task: str,
+    root_field: str,
+    root: str,
+) -> int:
+    payload["errors"] = result.errors
+    fields = {root_field: root, "stage": _stage_at_least(state["stage"], "done")}
     verb = "merged into" if task == "deploy_merge" else "promoted into"
-    _record_history(job_path, task, f"{verb} {destination}")
+    detail = f"{verb} {result.destination}"
+    return _finish_job(args, job_path, payload, result.errors, fields, task, detail)
 
 
 def _run_promote(args: argparse.Namespace) -> int:
-    job_path: Path = args.job
-    state = job.guard_host(job_path)
+    job_path, state = _guard_job(args)
     _require_verified(state)
     result = promote_candidate(args.candidate_root, args.destination_root, dry_run=args.dry_run)
-    payload: dict[str, Any] = {
-        "destination": str(result.destination),
-        "errors": result.errors,
-    }
-    _emit_job(payload, job_path)
-    if result.errors:
-        return 1
-    if not args.dry_run:
-        _finish_deploy(
-            job_path,
-            state,
-            "destination_root",
-            str(result.destination),
-            "deploy_new",
-            result.destination,
-        )
-    return 0
+    payload = {"destination": str(result.destination)}
+    return _finish_deploy(
+        args,
+        job_path,
+        state,
+        result,
+        payload,
+        "deploy_new",
+        "destination_root",
+        str(result.destination),
+    )
 
 
 def _run_replace(args: argparse.Namespace) -> int:
-    job_path: Path = args.job
-    state = job.guard_host(job_path)
+    job_path, state = _guard_job(args)
     _require_verified(state)
     result = replace_candidate(
         args.candidate_root,
@@ -756,35 +727,28 @@ def _run_replace(args: argparse.Namespace) -> int:
         dry_run=args.dry_run,
         delete=args.delete,
     )
-    payload: dict[str, Any] = {
+    payload = {
         "inherited": _pairs(result.inherited),
         "backup": str(result.backup) if result.backup is not None else None,
         "destination": str(result.destination),
         "missing_files": output.path_list(result.missing_files),
         "notes": result.notes,
         "stays_in_place": output.path_list(result.stays_in_place),
-        "errors": result.errors,
     }
-    _emit_job(payload, job_path)
-    if result.errors:
-        return 1
-    if not args.dry_run:
-        pure_add = args.scope == "season" and PURE_ADD_NOTE in result.notes
-        task = "deploy_replace_pure_add" if pure_add else "deploy_replace"
-        _finish_deploy(
-            job_path, state, "target_root", str(args.target_root), task, result.destination
-        )
-    return 0
+    pure_add = args.scope == "season" and PURE_ADD_NOTE in result.notes
+    task = "deploy_replace_pure_add" if pure_add else "deploy_replace"
+    return _finish_deploy(
+        args, job_path, state, result, payload, task, "target_root", str(args.target_root)
+    )
 
 
 def _run_merge(args: argparse.Namespace) -> int:
-    job_path: Path = args.job
-    state = job.guard_host(job_path)
+    job_path, state = _guard_job(args)
     _require_verified(state)
     result = merge_candidate(
         args.candidate_root, args.target_root, args.season, dry_run=args.dry_run
     )
-    payload: dict[str, Any] = {
+    payload = {
         "destination": str(result.destination),
         "counts": {
             "move": len(result.moves),
@@ -795,26 +759,21 @@ def _run_merge(args: argparse.Namespace) -> int:
         "skipped_same_size": output.path_list(result.skipped),
         "collision_paths": output.path_list(result.collisions[:MERGE_COLLISION_PREVIEW]),
         "notes": result.notes,
-        "errors": result.errors,
     }
-    _emit_job(payload, job_path)
-    if result.errors:
-        return 1
-    if not args.dry_run:
-        _finish_deploy(
-            job_path,
-            state,
-            "target_root",
-            str(args.target_root),
-            "deploy_merge",
-            result.destination,
-        )
-    return 0
+    return _finish_deploy(
+        args,
+        job_path,
+        state,
+        result,
+        payload,
+        "deploy_merge",
+        "target_root",
+        str(args.target_root),
+    )
 
 
 def _run_deploy_finalize(args: argparse.Namespace) -> int:
-    job_path: Path = args.job
-    state = job.guard_host(job_path)
+    job_path, state = _guard_job(args)
     evidence = inspect_deploy_state(args.candidate_root, args.destination_root, job_data=state)
     gate_passed = (
         evidence["state"] in ("promoted", "promoted_pure_add", "promoted_unrecorded")
@@ -864,8 +823,7 @@ def _run_inventory(args: argparse.Namespace) -> int:
 
 
 def _run_nfo(args: argparse.Namespace) -> int:
-    job_path: Path = args.job
-    state = job.guard_host(job_path)
+    job_path, state = _guard_job(args)
     episode_map = load(args.mapping)
     result = generate_mapped_episode_nfos(
         args.candidate_root, episode_map, dry_run=args.dry_run, force=args.force
@@ -881,28 +839,22 @@ def _run_nfo(args: argparse.Namespace) -> int:
         payload["messages"] = ["NFO rewritten — re-verify required before deploy"]
         if args.dry_run:
             payload["planned"] = {"clear_verify_status": True}
-    _emit_job(payload, job_path)
-    if result.errors:
-        return 1
-    if not args.dry_run:
-        fields: dict[str, Any] = {
-            "nfo_status": "complete",
-            "episode_map_path": str(args.mapping.resolve()),
-        }
-        if stale_verify:
-            fields["verify_status"] = None
-        job.update(job_path, **fields)
-        _record_history(
-            job_path,
-            "nfo",
-            f"{args.candidate_root} created={len(result.created)} updated={len(result.updated)}",
-        )
-    return 0
+    fields: dict[str, Any] = {
+        "nfo_status": "complete",
+        "episode_map_path": str(args.mapping.resolve()),
+    }
+    if stale_verify:
+        fields["verify_status"] = None
+    detail = f"{args.candidate_root} created={len(result.created)} updated={len(result.updated)}"
+    return _finish_job(args, job_path, payload, result.errors, fields, "nfo", detail)
+
+
+def _subtitle_state_payload(states: Sequence[tuple[Path, str]]) -> list[dict[str, str]]:
+    return [{"path": str(path), "state": label} for path, label in states]
 
 
 def _run_organize(args: argparse.Namespace) -> int:
-    job_path: Path = args.job
-    state = job.guard_host(job_path)
+    job_path, state = _guard_job(args)
     episode_map = load(args.mapping)
     result = organize_mapped_series(
         args.staging_root,
@@ -917,9 +869,7 @@ def _run_organize(args: argparse.Namespace) -> int:
         "files_placed": _pairs(result.files_placed),
         "already_placed": _pairs(result.already_placed),
         "subtitles": {"placed": _pairs(result.subtitles.placed), "errors": result.subtitles.errors},
-        "subtitle_states": [
-            {"path": str(path), "state": label} for path, label in result.subtitle_states
-        ],
+        "subtitle_states": _subtitle_state_payload(result.subtitle_states),
         "subtitle_collisions": _collision_payload(result.subtitle_collisions),
         "subtitle_locale_notes": _locale_note_payload(result.subtitle_locale_notes),
         "extras": _pairs(result.extras),
@@ -931,31 +881,22 @@ def _run_organize(args: argparse.Namespace) -> int:
         },
         "errors": result.errors,
     }
-    _emit_job(payload, job_path)
-    if result.errors or result.nfos.errors:
-        return 1
-    if not args.dry_run:
-        fields: dict[str, Any] = {
-            "media_type": "劇集",
-            "episode_map_path": str(args.mapping.resolve()),
-            "organize_output_root": str(args.organize_root.resolve()),
-            "verify_status": None,
-            "stage": _stage_at_least(state["stage"], "organize"),
-        }
-        if result.series_root is not None:
-            fields["candidate_root"] = str(result.series_root)
-        job.update(job_path, **fields)
-        _record_history(
-            job_path,
-            "organize",
-            f"{args.staging_root} -> {result.series_root or args.organize_root}",
-        )
-    return 0
+    fields: dict[str, Any] = {
+        "media_type": "劇集",
+        "episode_map_path": str(args.mapping.resolve()),
+        "organize_output_root": str(args.organize_root.resolve()),
+        "verify_status": None,
+        "stage": _stage_at_least(state["stage"], "organize"),
+    }
+    if result.series_root is not None:
+        fields["candidate_root"] = str(result.series_root)
+    errors = result.errors or result.nfos.errors
+    detail = f"{args.staging_root} -> {result.series_root or args.organize_root}"
+    return _finish_job(args, job_path, payload, errors, fields, "organize", detail)
 
 
 def _run_organize_movie(args: argparse.Namespace) -> int:
-    job_path: Path = args.job
-    state = job.guard_host(job_path)
+    job_path, state = _guard_job(args)
     result = organize_movie(
         args.staging_root,
         args.candidate_root,
@@ -971,280 +912,139 @@ def _run_organize_movie(args: argparse.Namespace) -> int:
             "unpaired": output.path_list(result.subtitles_unpaired),
             "errors": result.subtitle_errors,
         },
-        "subtitle_states": [
-            {"path": str(path), "state": label} for path, label in result.subtitle_states
-        ],
+        "subtitle_states": _subtitle_state_payload(result.subtitle_states),
         "subtitle_collisions": _collision_payload(result.subtitle_collisions),
         "subtitle_locale_notes": _locale_note_payload(result.subtitle_locale_notes),
         "extra_videos": list(result.extra_videos),
         "skipped": output.path_list(result.skipped),
         "errors": result.errors,
     }
-    _emit_job(payload, job_path)
+    fields: dict[str, Any] = {
+        "media_type": "電影",
+        "folder_name": args.folder_name,
+        "verify_status": None,
+        "stage": _stage_at_least(state["stage"], "organize"),
+    }
+    if result.movie_root is not None:
+        fields["candidate_root"] = str(result.movie_root)
     # Collision losers are skipped and reported, never failures.
-    if result.errors or result.subtitle_errors or result.subtitles_unpaired:
-        return 1
-    if not args.dry_run:
-        fields: dict[str, Any] = {
-            "media_type": "電影",
-            "folder_name": args.folder_name,
-            "verify_status": None,
-            "stage": _stage_at_least(state["stage"], "organize"),
-        }
-        if result.movie_root is not None:
-            fields["candidate_root"] = str(result.movie_root)
-        job.update(job_path, **fields)
-        _record_history(
-            job_path,
-            "organize",
-            f"{args.staging_root} -> {result.movie_root or args.candidate_root}",
-        )
-    return 0
+    errors = result.errors or result.subtitle_errors or result.subtitles_unpaired
+    detail = f"{args.staging_root} -> {result.movie_root or args.candidate_root}"
+    return _finish_job(args, job_path, payload, errors, fields, "organize", detail)
 
 
-def _finish_verify(job_path: Path, state: dict[str, Any], detail: str) -> None:
-    job.update(job_path, verify_status="passed", stage=_stage_at_least(state["stage"], "verify"))
-    _record_history(job_path, "verify", detail)
+def _verify_fields(state: dict[str, Any]) -> dict[str, Any]:
+    return {"verify_status": "passed", "stage": _stage_at_least(state["stage"], "verify")}
 
 
 def _run_verify(args: argparse.Namespace) -> int:
-    job_path: Path = args.job
-    state = job.guard_host(job_path)
-    episode_map = load(args.mapping)
-    result = verify_mapped_library(args.candidate_root, episode_map)
-    payload: dict[str, Any] = {"checked": result.checked, "errors": result.errors}
-    _emit_job(payload, job_path)
-    if result.errors:
-        return 1
-    _finish_verify(job_path, state, f"{args.candidate_root} checked={len(result.checked)}")
-    return 0
+    job_path, state = _guard_job(args)
+    result = verify_mapped_library(args.candidate_root, load(args.mapping))
+    payload = {"checked": result.checked, "errors": result.errors}
+    detail = f"{args.candidate_root} checked={len(result.checked)}"
+    return _finish_job(
+        args, job_path, payload, result.errors, _verify_fields(state), "verify", detail
+    )
 
 
 def _run_verify_movie(args: argparse.Namespace) -> int:
-    job_path: Path = args.job
-    state = job.guard_host(job_path)
+    job_path, state = _guard_job(args)
     result = verify_movie(args.candidate_root, args.folder_name)
-    _emit_job({"checked": result.checked, "errors": result.errors}, job_path)
-    if result.errors:
-        return 1
+    payload = {"checked": result.checked, "errors": result.errors}
     movie_dir = args.candidate_root.resolve() / args.folder_name
-    _finish_verify(job_path, state, str(movie_dir))
-    return 0
+    return _finish_job(
+        args, job_path, payload, result.errors, _verify_fields(state), "verify", str(movie_dir)
+    )
 
 
-_COMMANDS: tuple[tuple[Any, ...], ...] = (
-    ("preflight", "Check host runtime setup (read-only)", _run_preflight, "root live"),
-    (
-        "status",
-        "Show job and source status",
-        _run_status,
-        "job root --stage --notion-status --qbit-state "
-        "--source:enum(all,notion,qbittorrent,job)=all",
-    ),
-    (
-        "init",
-        "Set up and verify the workspace environment",
-        _run_init,
-        "root live --qbit-mount:npath --qbit-root:qpath",
-    ),
-    (
-        "context",
-        "Initialize or fill CONTEXT.md",
-        "action",
-        (
-            (
-                "init",
-                "Fill a missing or template CONTEXT.md",
-                _run_context_init,
-                "--file:npath! --note:append dry",
-            ),
-        ),
-    ),
-    ("inventory", "List files and detected roles", _run_inventory, "path:path"),
-    ("diff", "Diff two directory trees as JSON", _run_diff, "a_root:path b_root:path"),
-    ("probe", "Probe a media file", _run_probe, "file:path"),
-    (
-        "frames",
-        "Extract JPEG frames from a video",
-        _run_frames,
-        "file:path --at:frames --out:path --runtime:float",
-    ),
-    (
-        "qbittorrent",
-        "qBittorrent source commands",
-        "action",
-        (
-            (
-                "list",
-                "List torrents as JSON",
-                _run_qbit_list,
-                "--hash:append --complete:flag",
-            ),
-            (
-                "export",
-                "Export a .torrent file",
-                _run_qbit_export,
-                "hash destination:path --archive-dir:path dry",
-            ),
-            ("files", "List a torrent's files as JSON", _run_qbit_files, "hash"),
-        ),
-    ),
-    (
-        "notion",
-        "Notion source commands",
-        "action",
-        (
-            (
-                "list",
-                "List Notion rows as JSON",
-                _run_notion_list,
-                "--status --destination:nonempty --limit:posint",
-            ),
-            (
-                "set-status",
-                "Set the Status select property",
-                _run_notion_set_status,
-                "page_id status:enum(Downloading,Organizing,Blocked) dry",
-            ),
-            (
-                "row-create",
-                "Create a data source row (Status defaults to Todo)",
-                _run_notion_row_create,
-                "--title! --destination:nonempty! --season:int --year:int --tmdb-id:int dry",
-            ),
-        ),
-    ),
-    (
-        "task",
-        "Curation task steps",
-        "action",
-        (
-            ("sync", "Sync Notion status from jobs", _run_task_sync, "job root dry"),
-            (
-                "stage",
-                "Copy qBit content to media staging",
-                _run_stage,
-                "--source-path:path! --staging-root:path! job! dry",
-            ),
-            (
-                "bind",
-                "Bind a job to its sources and roots",
-                _run_bind,
-                "--notion-page! --qbit-hash! root! --staging-root:path --library-root:path! "
-                "--qbit-name --source-path --tmdb-id:int --job-suffix:jobsuffix job dry",
-            ),
-            (
-                "nfo",
-                "Generate NFO files from an episode map",
-                _run_nfo,
-                "candidate_root:path mapping! job! dry --force:flag",
-            ),
-            (
-                "split",
-                "Split a multi-item staging root",
-                _run_split,
-                "staging_root:path --plan:path! --copy:flag dry",
-            ),
-            (
-                "organize",
-                "Place a release into a library",
-                "kind",
-                (
-                    (
-                        "series",
-                        "Place mapped episodes",
-                        _run_organize,
-                        "staging_root:path organize_root:path mapping! job! dry "
-                        "--force-nfo:flag --no-nfo:flag --transfer:enum(move,copy)=move",
-                    ),
-                    (
-                        "movie",
-                        "Place one movie release",
-                        _run_organize_movie,
-                        "staging_root:path candidate_root:path --folder-name! job! "
-                        "--main-video dry",
-                    ),
-                ),
-            ),
-            (
-                "subtitles",
-                "Place staged subtitle sidecars",
-                "kind",
-                (
-                    (
-                        "series",
-                        "Place staged subtitle sidecars",
-                        _run_subtitles,
-                        "staging_root:path candidate_root:path mapping! job! dry",
-                    ),
-                    (
-                        "movie",
-                        "Place staged movie subtitle sidecars",
-                        _run_subtitles_movie,
-                        "staging_root:path candidate_root:path --folder-name! job! dry",
-                    ),
-                    (
-                        "resolve",
-                        "Apply a subtitle rename plan under staging",
-                        _run_subtitles_resolve,
-                        "staging_root:path --plan:path! dry",
-                    ),
-                ),
-            ),
-            (
-                "verify",
-                "Verify library contents",
-                "kind",
-                (
-                    (
-                        "series",
-                        "Verify mapped paths and NFO contents",
-                        _run_verify,
-                        "candidate_root:path mapping! job!",
-                    ),
-                    (
-                        "movie",
-                        "Verify one organized movie",
-                        _run_verify_movie,
-                        "candidate_root:path --folder-name! job!",
-                    ),
-                ),
-            ),
-            (
-                "deploy",
-                "Publish a candidate",
-                "kind",
-                (
-                    (
-                        "new",
-                        "Move a new candidate into a library",
-                        _run_promote,
-                        "--candidate-root:path! --destination-root:path! job! dry",
-                    ),
-                    (
-                        "replace",
-                        "Replace an existing show or season",
-                        _run_replace,
-                        "--candidate-root:path! --target-root:path! --scope:enum(series,season)! "
-                        "--season:int --delete:flag job! dry",
-                    ),
-                    (
-                        "merge",
-                        "Merge missing season files into an existing show",
-                        _run_merge,
-                        "--candidate-root:path! --target-root:path! --season:int! job! dry",
-                    ),
-                    (
-                        "finalize",
-                        "Finalize a completed deploy",
-                        _run_deploy_finalize,
-                        "job! --candidate-root:path! --destination-root:path! dry",
-                    ),
-                ),
-            ),
-        ),
-    ),
-)
+_COMMAND_SPEC = """
+preflight|Check host runtime setup (read-only)|_run_preflight|root live
+status|Show job and source status|_run_status|job root --stage --notion-status --qbit-state
++--source:enum(all,notion,qbittorrent,job)=all
+init|Set up and verify the workspace environment|_run_init|root live
++--qbit-mount:npath --qbit-root:qpath
+context|Initialize or fill CONTEXT.md
+  init|Fill a missing or template CONTEXT.md|_run_context_init|--file:npath! --note:append dry
+inventory|List files and detected roles|_run_inventory|path:path
+diff|Diff two directory trees as JSON|_run_diff|a_root:path b_root:path
+probe|Probe a media file|_run_probe|file:path
+frames|Extract JPEG frames from a video|_run_frames|file:path
++--at:frames --out:path --runtime:float
+qbittorrent|qBittorrent source commands
+  list|List torrents as JSON|_run_qbit_list|--hash:append --complete:flag
+  export|Export a .torrent file|_run_qbit_export|hash destination:path --archive-dir:path dry
+  files|List a torrent's files as JSON|_run_qbit_files|hash
+notion|Notion source commands
+  list|List Notion rows as JSON|_run_notion_list|--status --destination:nonempty --limit:posint
+  set-status|Set the Status select property|_run_notion_set_status|page_id
++status:enum(Downloading,Organizing,Blocked) dry
+  row-create|Create a data source row (Status defaults to Todo)|_run_notion_row_create|
++--title! --destination:nonempty! --season:int --year:int --tmdb-id:int dry
+task|Curation task steps
+  sync|Sync Notion status from jobs|_run_task_sync|job root dry
+  stage|Copy qBit content to media staging|_run_stage|--source-path:path! --staging-root:path!
++job! dry
+  bind|Bind a job to its sources and roots|_run_bind|--notion-page! --qbit-hash! root!
++--staging-root:path --library-root:path! --qbit-name --source-path --tmdb-id:int
++--job-suffix:jobsuffix job dry
+  nfo|Generate NFO files from an episode map|_run_nfo|candidate_root:path mapping! job! dry
++--force:flag
+  split|Split a multi-item staging root|_run_split|staging_root:path --plan:path!
++--copy:flag dry
+  organize|Place a release into a library
+    series|Place mapped episodes|_run_organize|staging_root:path organize_root:path
++mapping! job! dry --force-nfo:flag --no-nfo:flag --transfer:enum(move,copy)=move
+    movie|Place one movie release|_run_organize_movie|staging_root:path candidate_root:path
++--folder-name! job! --main-video dry
+  subtitles|Place staged subtitle sidecars
+    series|Place staged subtitle sidecars|_run_subtitles|staging_root:path
++candidate_root:path mapping! job! dry
+    movie|Place staged movie subtitle sidecars|_run_subtitles_movie|staging_root:path
++candidate_root:path --folder-name! job! dry
+    resolve|Apply a subtitle rename plan under staging|_run_subtitles_resolve|staging_root:path
++--plan:path! dry
+  verify|Verify library contents
+    series|Verify mapped paths and NFO contents|_run_verify|candidate_root:path mapping! job!
+    movie|Verify one organized movie|_run_verify_movie|candidate_root:path
++--folder-name! job!
+  deploy|Publish a candidate
+    new|Move a new candidate into a library|_run_promote|--candidate-root:path!
++--destination-root:path! job! dry
+    replace|Replace an existing show or season|_run_replace|--candidate-root:path!
++--target-root:path! --scope:enum(series,season)! --season:int --delete:flag job! dry
+    merge|Merge missing season files into an existing show|_run_merge|--candidate-root:path!
++--target-root:path! --season:int! job! dry
+    finalize|Finalize a completed deploy|_run_deploy_finalize|job!
++--candidate-root:path! --destination-root:path! dry
+"""
+
+
+def _command_entries() -> tuple[Entry, ...]:
+    lines: list[tuple[int, str]] = []
+    for raw in _COMMAND_SPEC.strip().splitlines():
+        if raw.lstrip().startswith("+"):
+            indent, text = lines[-1]
+            lines[-1] = (indent, f"{text} {raw.strip()[1:].strip()}")
+        elif raw.strip():
+            lines.append((len(raw) - len(raw.lstrip()), raw.strip()))
+    root: list[Entry] = []
+    stack: list[tuple[int, list[Entry]]] = [(-1, root)]
+    for indent, text in lines:
+        while stack[-1][0] >= indent:
+            stack.pop()
+        parts = text.split("|")
+        if len(parts) == 4 and parts[2]:
+            args = tuple(map(_argument, parts[3].split()))
+            stack[-1][1].append((parts[0], parts[1], globals()[parts[2]], args))
+            continue
+        children: list[Entry] = []
+        dest = "action" if len(stack) == 1 else "kind"
+        stack[-1][1].append((parts[0], parts[1], dest, children))
+        stack.append((indent, children))
+    return tuple(root)
+
+
+_COMMANDS: tuple[tuple[Any, ...], ...] = _command_entries()
 
 
 def _force_utf8_stdio() -> None:
