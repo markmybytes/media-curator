@@ -177,7 +177,8 @@ Validation: every planned file exists under the staging root and the plan assign
 
 Extras:
 
-- Keep artwork in the movie or series folder. Move all other non-main files to `EXTRA/`. Do not claim Jellyfin indexes `EXTRA/`.
+- Canonical rule: every non-episode, non-artwork, non-episode-NFO file (videos, subtitles, text, discs) moves to `EXTRA/` under the candidate and deploys with it. The CLI never drops or strands a file.
+- Keep artwork in the movie or series folder. Do not claim Jellyfin indexes `EXTRA/`.
 
 NFO minimum:
 

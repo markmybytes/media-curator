@@ -73,7 +73,7 @@ Collect only missing values:
 - The agent never delegates its expertise to the user. Junk, NCOP, menu, and CD classifications stay internal (one junk count per release in the Stage 3 table). Specials research produces a proposal with evidence. The user reviews the proposal, not the reasoning.
 - Never delete torrents, source files, or backups. Never overwrite a destination conflict. Freeze gates stay frozen pending live evidence: the live NAS end-to-end release, and the `task subtitles` library-folder variant.
 - Stop on ambiguous episode identity or replacement target.
-- NFO and artwork placement follows `references/formats.md` (§Media layout). Only unknown files go to `EXTRA/`.
+- NFO and artwork placement follows `references/formats.md` (§Media layout). All non-main files (per classification) go to `EXTRA/`. The CLI never drops or strands a file.
 
 ## Stages
 
