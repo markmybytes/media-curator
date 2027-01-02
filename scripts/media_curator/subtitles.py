@@ -343,7 +343,7 @@ def place_staged_subtitles(
     dry_run: bool = False,
 ) -> MappedSubtitleResult:
     """Move staged subtitles beside their mapped videos."""
-    from media_curator.organize import EXTRA_DIR, series_directory_name, under_subs
+    from media_curator.organize import EXTRA_DIR, under_subs
 
     file_ops = FileOps(dry_run=dry_run, transfer_mode="move", logger=lambda _line: None)
     result = MappedSubtitleResult(placed=[], errors=[])
@@ -351,15 +351,14 @@ def place_staged_subtitles(
     units, _lone = _group_units(subtitles)
     handled: set[Path] = set()
     claimed: dict[tuple[Path, tuple[str, ...]], tuple[Path, ...]] = {}
-    series_dir = candidate_root / series_directory_name(episode_map.series)
     original_language = episode_map.series.original_language
 
     for episode in episode_map.episodes:
         source_video = staging_root / episode.file
         if episode.extra:
-            destination_video = series_dir / EXTRA_DIR / episode.file
+            destination_video = candidate_root / EXTRA_DIR / episode.file
         elif episode.season is not None:
-            destination_video = series_dir / f"Season {episode.season:02d}" / source_video.name
+            destination_video = candidate_root / f"Season {episode.season:02d}" / source_video.name
         else:
             continue
         for unit in units:
@@ -386,20 +385,16 @@ def place_staged_subtitles(
 
 def place_movie_subtitles(
     staging_root: Path,
-    library_root: Path,
-    folder_name: str,
+    candidate_root: Path,
     *,
     dry_run: bool = False,
 ) -> MappedSubtitleResult:
     """Move staged subtitles beside one already placed movie video."""
     from media_curator.media import is_video
-    from media_curator.organize import folder_name_error, under_subs
-
-    if (error := folder_name_error(folder_name)) is not None:
-        return MappedSubtitleResult(placed=[], errors=[error])
+    from media_curator.organize import under_subs
 
     staging_root = staging_root.resolve()
-    movie_dir = library_root.resolve() / folder_name
+    movie_dir = candidate_root.resolve()
     if not movie_dir.is_dir():
         return MappedSubtitleResult(placed=[], errors=[f"Missing movie folder: {movie_dir}"])
     videos = [path for path in sorted(movie_dir.iterdir()) if path.is_file() and is_video(path)]

@@ -2,7 +2,7 @@
   "placed": [
     {
       "source": "<PATH>/staging/Show - 01.cht.srt",
-      "destination": "<PATH>/candidate/Show/Season 01/Show - 01.zh-hant.srt"
+      "destination": "<PATH>/candidate/Season 01/Show - 01.zh-hant.srt"
     }
   ],
   "skipped": [
@@ -11,7 +11,7 @@
   "unpaired": [],
   "subtitle_collisions": [
     {
-      "video": "<PATH>/candidate/Show/Season 01/Show - 01.mkv",
+      "video": "<PATH>/candidate/Season 01/Show - 01.mkv",
       "sources": [
         "<PATH>/staging/Show - 01.cht.srt",
         "<PATH>/staging/Show - 01.zh-hant.srt"
@@ -21,7 +21,7 @@
   ],
   "subtitle_locale_notes": [
     {
-      "video": "<PATH>/candidate/Show/Season 01/Show - 01.mkv",
+      "video": "<PATH>/candidate/Season 01/Show - 01.mkv",
       "note": "native_only_possible_sdh"
     }
   ],

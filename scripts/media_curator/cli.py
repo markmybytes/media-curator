@@ -696,11 +696,12 @@ def _run_subtitles_resolve(args: argparse.Namespace) -> int:
 
 def _run_subtitles_movie(args: argparse.Namespace) -> int:
     job_path, state = _guard_job(args)
-    folder_name = str(_job_default(state, args.folder_name, "--folder-name", "folder_name"))
-    result = place_movie_subtitles(
-        args.staging_root, args.candidate_root, folder_name, dry_run=args.dry_run
+    staging_root = Path(args.staging_root)
+    candidate_root = Path(
+        _job_default(state, args.candidate_root, "--candidate-root", "candidate_root")
     )
-    detail = f"{args.staging_root} -> {args.candidate_root}"
+    result = place_movie_subtitles(staging_root, candidate_root, dry_run=args.dry_run)
+    detail = f"{staging_root} -> {candidate_root}"
     return _subtitle_job(args, job_path, result, None, detail)
 
 
@@ -1172,13 +1173,13 @@ task|Curation task steps
     series|Place staged series subtitle sidecars; Output:
 +{placed[], skipped[], unpaired[], subtitle_collisions[], errors[]}|_run_subtitles|
 +"staging_root:path~staging root holding subtitles"
-+"candidate_root:path?~candidate root, defaults from job"
++"candidate_root:path?~candidate directory (series or movie folder), defaults from job"
 +"mapping~episode map JSON, defaults from job" "job!~job file to update"
 +"dry~plan only, move nothing"
     movie|Place staged movie subtitle sidecars; Output:
 +{placed[], skipped[], unpaired[], subtitle_collisions[], errors[]}|_run_subtitles_movie|
 +"staging_root:path~staging root holding subtitles"
-+"candidate_root:path~candidate root holding movie folder"
++"candidate_root:path?~candidate directory (series or movie folder), defaults from job"
 +"--folder-name~movie folder name, defaults from job"
 +"job!~job file to update" "dry~plan only, move nothing"
     resolve|Apply a subtitle rename plan under staging; Output:

@@ -69,7 +69,7 @@ def test_place_staged_subtitles_dry_run_and_apply(tmp_path: Path) -> None:
 
     result = place_staged_subtitles(staging, candidate, _mapping(), dry_run=True)
 
-    dest = candidate / "Show" / "Season 01" / "Show - 01.zh-hant.srt"
+    dest = candidate / "Season 01" / "Show - 01.zh-hant.srt"
     assert result.placed == [(staging / "Show - 01.cht.srt", dest)]
     assert result.skipped == [staging / "Show - 01.zh-hant.srt"]
     assert result.subtitle_collisions == [
@@ -88,18 +88,17 @@ def test_place_staged_subtitles_dry_run_and_apply(tmp_path: Path) -> None:
 
 
 def test_place_movie_subtitles_validates_movie_folder(tmp_path: Path) -> None:
-    missing = place_movie_subtitles(tmp_path, tmp_path, "Absent")
+    missing = place_movie_subtitles(tmp_path, tmp_path / "Absent")
     assert missing.errors == [f"Missing movie folder: {(tmp_path / 'Absent').resolve()}"]
 
-    library = tmp_path / "library"
-    movie = library / "Movie (2026)"
+    movie = tmp_path / "library" / "Movie (2026)"
     movie.mkdir(parents=True)
     (movie / "Movie.mkv").write_bytes(b"v")
     staging = tmp_path / "staging"
     staging.mkdir()
     (staging / "Movie.en.zh.srt").write_bytes(b"sub")
 
-    result = place_movie_subtitles(staging, library, "Movie (2026)", dry_run=True)
+    result = place_movie_subtitles(staging, movie, dry_run=True)
     assert result.placed == [(staging / "Movie.en.zh.srt", movie / "Movie.en.srt")]
     assert result.subtitle_locale_notes == [
         {"video": movie / "Movie.mkv", "note": "ambiguous_multi_language"}

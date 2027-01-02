@@ -1186,7 +1186,7 @@ def test_task_verify_movie_and_subtitles_movie_default_folder_name(
                 "subtitles",
                 "movie",
                 str(staging),
-                str(library),
+                str(movie),
                 "--job",
                 str(folder_job),
                 "--dry-run",
@@ -1246,9 +1246,44 @@ def test_task_subtitles_series_defaults_from_job(
         == 0
     )
     payload = json.loads(capsys.readouterr().out)
-    dest = candidate / "Show" / "Season 01" / "Show - 01.zh-hant.srt"
+    dest = candidate / "Season 01" / "Show - 01.zh-hant.srt"
     assert payload["placed"] == [
         {"source": str(staging / "Show - 01.cht.srt"), "destination": str(dest)}
+    ]
+    assert not (candidate / "Show").exists()
+
+
+def test_task_subtitles_movie_defaults_candidate_from_job(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    movie = tmp_path / "library" / "Movie (2026)"
+    movie.mkdir(parents=True)
+    (movie / "Movie.mkv").write_bytes(b"video")
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    (staging / "Movie.en.srt").write_bytes(b"subtitle")
+    job_path = _job_file(tmp_path, stage="organize", candidate_root=str(movie))
+
+    assert (
+        main(
+            [
+                "task",
+                "subtitles",
+                "movie",
+                str(staging),
+                "--job",
+                str(job_path),
+                "--dry-run",
+            ]
+        )
+        == 0
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["placed"] == [
+        {
+            "source": str(staging / "Movie.en.srt"),
+            "destination": str(movie / "Movie.en.srt"),
+        }
     ]
 
 
