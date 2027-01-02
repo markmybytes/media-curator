@@ -976,6 +976,7 @@ def _run_organize(args: argparse.Namespace) -> int:
         "subtitle_collisions": _collision_payload(result.subtitle_collisions),
         "subtitle_locale_notes": _locale_note_payload(result.subtitle_locale_notes),
         "extras": _pairs(result.extras),
+        "warnings": result.warnings,
         "nfos": {
             "created": output.path_list(result.nfos.created),
             "updated": output.path_list(result.nfos.updated),
@@ -1012,6 +1013,7 @@ def _run_organize_movie(args: argparse.Namespace) -> int:
     payload: dict[str, Any] = {
         "files_placed": _pairs(result.files_placed),
         "extras": _pairs(result.extras),
+        "extras_subtitles": _pairs(result.extras_subtitles),
         "subtitles": {
             "placed": _pairs(result.subtitles_placed),
             "unpaired": output.path_list(result.subtitles_unpaired),
@@ -1022,6 +1024,7 @@ def _run_organize_movie(args: argparse.Namespace) -> int:
         "subtitle_locale_notes": _locale_note_payload(result.subtitle_locale_notes),
         "extra_videos": list(result.extra_videos),
         "skipped": output.path_list(result.skipped),
+        "warnings": result.warnings,
         "errors": result.errors,
     }
     fields: dict[str, Any] = {
@@ -1033,7 +1036,7 @@ def _run_organize_movie(args: argparse.Namespace) -> int:
     if result.movie_root is not None:
         fields["candidate_root"] = str(result.movie_root)
     # Collision losers are skipped and reported, never failures.
-    errors = result.errors or result.subtitle_errors or result.subtitles_unpaired
+    errors = result.errors or result.subtitle_errors
     detail = f"{staging_root} -> {result.movie_root or output_root}"
     return _finish_job(args, job_path, payload, errors, fields, "organize", detail)
 
@@ -1150,7 +1153,7 @@ task|Curation task steps
   organize|Build a candidate release layout
     series|Place mapped episodes; Output:
 +{files_placed[], already_placed[], subtitles{}, subtitle_states[], extras[],
-+nfos{}, errors[]}|_run_organize|
++warnings[], nfos{}, errors[]}|_run_organize|
 +"staging_root:path?~staging root, defaults from job"
 +"organize_root:path?~output root, defaults under runtime root"
 +"mapping~episode map JSON, defaults from job" "job!~job file to update"
@@ -1158,8 +1161,9 @@ task|Curation task steps
 +"--no-nfo:flag~skip NFO generation"
 +"--transfer:enum(move,copy)=move~how to place files"
     movie|Place one movie release; Output:
-+{files_placed[], extras[], subtitles{}, subtitle_states[], skipped[],
-+errors[]}|_run_organize_movie|"staging_root:path?~staging root, defaults from job"
++{files_placed[], extras[], extras_subtitles[], subtitles{}, subtitle_states[],
++skipped[], warnings[], errors[]}|_run_organize_movie|
++"staging_root:path?~staging root, defaults from job"
 +"candidate_root:path?~output root, defaults under runtime root"
 +"--folder-name!~movie folder name under the output root"
 +"job!~job file to update" "--main-video~main video filename when several exist"

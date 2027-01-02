@@ -354,6 +354,13 @@ class MovieOrganizeResult:
     subtitle_collisions: list[dict[str, object]] = field(default_factory=list)
     subtitle_locale_notes: list[dict[str, object]] = field(default_factory=list)
     extra_videos: list[str] = field(default_factory=list)
+    extras_subtitles: list[tuple[Path, Path]] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+
+def _subs_warning(source_root: Path) -> list[str]:
+    count = sum(1 for path in _files(source_root) if under_subs(path.relative_to(source_root)))
+    return [f"{count} files under subs/ await task subtitles"] if count else []
 
 
 def _provided_subtitles(video: Path) -> list[Path]:
@@ -421,7 +428,12 @@ def organize_movie(
     movie_dir = library_root / folder_name
     destination_video = movie_dir / video.name
     result = MovieOrganizeResult(
-        [], [], [], movie_root=movie_dir, extra_videos=[path.name for path in extra_videos]
+        [],
+        [],
+        [],
+        movie_root=movie_dir,
+        extra_videos=[path.name for path in extra_videos],
+        warnings=_subs_warning(source_root),
     )
     existing_video = existing_destination(destination_video)
     if existing_video is not None and not video.samefile(existing_video):
@@ -440,6 +452,16 @@ def organize_movie(
     for subtitle in subtitles:
         if not pairs_with_stem(subtitle, video.stem):
             result.subtitles_unpaired.append(subtitle)
+            relative = subtitle.relative_to(source_root)
+            destination = movie_dir / EXTRA_DIR / relative
+            if destination.exists():
+                result.skipped.append(subtitle)
+                continue
+            try:
+                file_ops.move_file(subtitle, destination)
+                result.extras_subtitles.append((subtitle, destination))
+            except OSError as exc:
+                result.subtitle_errors.append(f"{relative}: {exc}")
             continue
         name, notes = normalized_subtitle_name_with_notes(
             subtitle, video.stem, original_language=None
@@ -514,6 +536,7 @@ class MappedOrganizeResult:
     subtitle_states: list[tuple[Path, str]] = field(default_factory=list)
     subtitle_collisions: list[dict[str, object]] = field(default_factory=list)
     subtitle_locale_notes: list[dict[str, object]] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)
@@ -685,7 +708,14 @@ def organize_mapped_series(
     nfos = MappedNFOResult(created=[], updated=[], skipped=[], errors=[])
 
     def early_error(error_list: list[str]) -> MappedOrganizeResult:
-        return MappedOrganizeResult([], subtitles, nfos, error_list, series_root=series_dir)
+        return MappedOrganizeResult(
+            [],
+            subtitles,
+            nfos,
+            error_list,
+            series_root=series_dir,
+            warnings=_subs_warning(source_root),
+        )
 
     if part_errors := partial_staging_errors(source_root):
         return early_error(part_errors)
@@ -770,6 +800,7 @@ def organize_mapped_series(
         subtitle_states,
         collisions,
         locale_notes,
+        warnings=_subs_warning(source_root),
     )
 
 

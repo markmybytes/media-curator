@@ -127,7 +127,9 @@ Collect only missing values:
 Missing external subtitles never block, and the agent never searches for
 subtitles. The standalone `task subtitles` commands place user-supplied
 subtitles. `task subtitles resolve` renames one of a collision pair after
-the user approves keeping both. Token order and plan schema:
+the user approves keeping both. Unpaired subtitle files go to `EXTRA/` with
+the other non-main files. Organize never fails on them. Files under `subs/`
+wait for `task subtitles`, and organize reports their count in `warnings`. Token order and plan schema:
 `references/formats.md` (§Subtitles).
 
 ## Stop conditions

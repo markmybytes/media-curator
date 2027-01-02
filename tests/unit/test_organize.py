@@ -288,6 +288,45 @@ def test_organize_movie_places_video_artwork_and_extras(tmp_path: Path) -> None:
     assert (movie_dir / "Movie.en.srt").is_file()
 
 
+def test_organize_movie_moves_unpaired_subtitles_to_extra_and_warns_subs(tmp_path: Path) -> None:
+    staging = tmp_path / "staging"
+    (staging / "subs").mkdir(parents=True)
+    (staging / "Movie.mkv").write_bytes(b"m")
+    (staging / "Movie.en.srt").write_bytes(b"sub")
+    (staging / "Orphan.zh-hant.srt").write_bytes(b"o")
+    (staging / "subs" / "pending.ass").write_bytes(b"p")
+    library = tmp_path / "library"
+
+    result = organize_movie(staging, library, "Movie (2026)")
+    movie_dir = library / "Movie (2026)"
+
+    assert result.errors == []
+    assert result.subtitles_unpaired == [staging / "Orphan.zh-hant.srt"]
+    assert result.extras_subtitles == [
+        (staging / "Orphan.zh-hant.srt", movie_dir / EXTRA_DIR / "Orphan.zh-hant.srt")
+    ]
+    assert (movie_dir / EXTRA_DIR / "Orphan.zh-hant.srt").read_bytes() == b"o"
+    assert not (movie_dir / "Orphan.zh-hant.srt").exists()
+    assert result.warnings == ["1 files under subs/ await task subtitles"]
+    assert (staging / "subs" / "pending.ass").is_file()
+    assert not (movie_dir / EXTRA_DIR / "subs").exists()
+
+
+def test_organize_series_warns_files_under_subs_without_moving_them(tmp_path: Path) -> None:
+    staging = tmp_path / "staging"
+    (staging / "subs").mkdir(parents=True)
+    (staging / "Show - 01.mkv").write_bytes(b"video")
+    (staging / "subs" / "pending.ass").write_bytes(b"p")
+    library = tmp_path / "library"
+
+    result = organize_mapped_series(staging, library, _episode_map())
+
+    assert result.errors == []
+    assert result.warnings == ["1 files under subs/ await task subtitles"]
+    assert (staging / "subs" / "pending.ass").is_file()
+    assert not (library / "Show" / EXTRA_DIR / "subs").exists()
+
+
 def test_organize_movie_folder_name_and_ambiguity_errors(tmp_path: Path) -> None:
     staging = tmp_path / "staging"
     staging.mkdir()

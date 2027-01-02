@@ -15,6 +15,7 @@
       "destination": "<PATH>/library/Movie (2026)/EXTRA/trailer.mkv"
     }
   ],
+  "extras_subtitles": [],
   "subtitles": {
     "placed": [
       {
@@ -53,6 +54,7 @@
   "skipped": [
     "<PATH>/staging/Movie.eng.zh.srt"
   ],
+  "warnings": [],
   "errors": [],
   "job": "<PATH>/job.json"
 }

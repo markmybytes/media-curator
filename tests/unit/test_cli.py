@@ -635,6 +635,47 @@ def test_task_organize_series_apply_updates_job(
     assert state["history"][-1]["task"] == "organize"
 
 
+def test_task_organize_movie_moves_unpaired_subs_to_extra(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    staging = tmp_path / "staging"
+    (staging / "subs").mkdir(parents=True)
+    (staging / "Movie.mkv").write_bytes(b"video")
+    (staging / "Orphan.srt").write_bytes(b"subtitle")
+    (staging / "subs" / "pending.ass").write_bytes(b"pending")
+    library = tmp_path / "library"
+    job_path = _job_file(tmp_path)
+
+    assert (
+        main(
+            [
+                "task",
+                "organize",
+                "movie",
+                str(staging),
+                str(library),
+                "--folder-name",
+                "Movie (2026)",
+                "--job",
+                str(job_path),
+            ]
+        )
+        == 0
+    )
+    payload = json.loads(capsys.readouterr().out)
+    movie_dir = library / "Movie (2026)"
+    assert payload["errors"] == []
+    assert payload["extras_subtitles"] == [
+        {
+            "source": str(staging / "Orphan.srt"),
+            "destination": str(movie_dir / "EXTRA" / "Orphan.srt"),
+        }
+    ]
+    assert payload["warnings"] == ["1 files under subs/ await task subtitles"]
+    assert (movie_dir / "EXTRA" / "Orphan.srt").is_file()
+    assert (staging / "subs" / "pending.ass").is_file()
+
+
 def test_verify_movie_success_and_failure(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
