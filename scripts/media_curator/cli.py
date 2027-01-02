@@ -825,6 +825,7 @@ def _run_replace(args: argparse.Namespace) -> int:
         "stays_in_place": output.path_list(result.stays_in_place),
         "extras": _pairs(result.extras),
         "extras_skipped": output.path_list(result.extras_skipped),
+        "extras_backup": (str(result.extras_backup) if result.extras_backup is not None else None),
     }
     pure_add = args.scope == "season" and PURE_ADD_NOTE in result.notes
     task = "deploy_replace_pure_add" if pure_add else "deploy_replace"

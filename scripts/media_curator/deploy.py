@@ -42,6 +42,7 @@ class ReplaceResult:
     stays_in_place: list[Path] = field(default_factory=list)
     extras: list[tuple[Path, Path]] = field(default_factory=list)
     extras_skipped: list[Path] = field(default_factory=list)
+    extras_backup: Path | None = None
 
 
 @dataclass(slots=True)
@@ -58,8 +59,31 @@ class MergeResult:
     extras_skipped: list[Path] = field(default_factory=list)
 
 
+def _season_of_extra_relative(rel: Path) -> int | None:
+    if len(rel.parts) < 2:
+        return None
+    name = rel.parts[0].lower()
+    digits = name[7:].strip() if name.startswith("season ") else ""
+    return int(digits) if digits.isdigit() else None
+
+
+def _season_folder_name(root: Path, season: int) -> str:
+    return f"Season {season:02d}"
+
+
+def _extra_relative(rel: Path, target_root: Path) -> Path:
+    season = _season_of_extra_relative(rel)
+    if season is None:
+        return rel
+    return Path(_season_folder_name(target_root, season), *rel.parts[1:])
+
+
 def _carry_extras(
-    candidate_root: Path, target_root: Path, *, dry_run: bool
+    candidate_root: Path,
+    target_root: Path,
+    *,
+    dry_run: bool,
+    exclude_season: int | None = None,
 ) -> tuple[list[tuple[Path, Path]], list[Path], list[str]]:
     source = candidate_root / EXTRA_DIR
     if not source.is_dir():
@@ -71,7 +95,10 @@ def _carry_extras(
     for src in sorted(source.rglob("*")):
         if not src.is_file():
             continue
-        dst = destination_root / src.relative_to(source)
+        rel = src.relative_to(source)
+        if exclude_season is not None and _season_of_extra_relative(rel) == exclude_season:
+            continue
+        dst = destination_root / _extra_relative(rel, target_root)
         if dst.exists():
             skipped.append(dst)
             continue
@@ -86,6 +113,54 @@ def _carry_extras(
             continue
         moved.append((src, dst))
     return moved, skipped, errors
+
+
+def _season_extras_transfer(
+    candidate_root: Path,
+    target_root: Path,
+    season: int,
+    *,
+    replace: bool,
+    dry_run: bool,
+) -> tuple[Path | None, list[tuple[Path, Path]], list[Path], list[str]]:
+    source = _season_dir(candidate_root / EXTRA_DIR, season)
+    if not source.is_dir():
+        return None, [], [], []
+    destination = target_root / EXTRA_DIR / _season_folder_name(target_root, season)
+    backup: Path | None = None
+    moved: list[tuple[Path, Path]] = []
+    skipped: list[Path] = []
+    errors: list[str] = []
+    if replace and destination.exists():
+        backup = _backup_path(destination)
+        if not dry_run:
+            try:
+                destination.rename(backup)
+            except OSError as exc:
+                return (
+                    None,
+                    [],
+                    [],
+                    [f"EXTRA backup rename failed: {destination} -> {backup}: {exc}"],
+                )
+    for src in sorted(source.rglob("*")):
+        if not src.is_file():
+            continue
+        dst = destination / src.relative_to(source)
+        if not replace and dst.exists():
+            skipped.append(dst)
+            continue
+        if dry_run:
+            moved.append((src, dst))
+            continue
+        try:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(src), str(dst))
+        except OSError as exc:
+            errors.append(f"EXTRA move failed: {src} -> {dst}: {exc}")
+            continue
+        moved.append((src, dst))
+    return backup, moved, skipped, errors
 
 
 def _require_dir(path: Path, label: str) -> None:
@@ -209,7 +284,7 @@ def replace_candidate(
             if existing.is_dir():
                 destination = existing
             else:
-                destination = target_root / f"Season {season:02d}"
+                destination = target_root / _season_folder_name(target_root, season)
                 pure_add = True
         case "series":
             source = candidate_root
@@ -239,11 +314,11 @@ def replace_candidate(
 
     if dry_run:
         if scope == "season":
+            assert season is not None
             _collect_stays_in_place(candidate_root, source, result)
-            result.extras, result.extras_skipped, extra_errors = _carry_extras(
-                candidate_root, target_root, dry_run=True
+            _plan_season_extras(
+                candidate_root, target_root, season, pure_add=pure_add, result=result
             )
-            result.errors.extend(extra_errors)
         if pure_add:
             return result
         result.backup = _backup_path(destination)
@@ -256,10 +331,8 @@ def replace_candidate(
             result.errors.append(f"Promote rename failed: {source} -> {destination}: {e}")
             return result
         if scope == "season":
-            result.extras, result.extras_skipped, extra_errors = _carry_extras(
-                candidate_root, target_root, dry_run=False
-            )
-            result.errors.extend(extra_errors)
+            assert season is not None
+            _apply_season_extras(candidate_root, target_root, season, pure_add=True, result=result)
         return result
 
     backup = _backup_path(destination)
@@ -284,12 +357,66 @@ def replace_candidate(
             result.backup = None
     else:
         if scope == "season":
-            result.extras, result.extras_skipped, extra_errors = _carry_extras(
-                candidate_root, target_root, dry_run=False
-            )
-            result.errors.extend(extra_errors)
+            assert season is not None
+            _apply_season_extras(candidate_root, target_root, season, pure_add=False, result=result)
 
     return result
+
+
+def _season_extras_plan(
+    candidate_root: Path,
+    target_root: Path,
+    season: int,
+    *,
+    pure_add: bool,
+    dry_run: bool,
+) -> tuple[Path | None, list[tuple[Path, Path]], list[Path], list[str]]:
+    backup, season_moves, season_skipped, transfer_errors = _season_extras_transfer(
+        candidate_root, target_root, season, replace=not pure_add, dry_run=dry_run
+    )
+    carry_moves, carry_skipped, carry_errors = _carry_extras(
+        candidate_root, target_root, dry_run=dry_run, exclude_season=season
+    )
+    return (
+        backup,
+        season_moves + carry_moves,
+        season_skipped + carry_skipped,
+        transfer_errors + carry_errors,
+    )
+
+
+def _plan_season_extras(
+    candidate_root: Path,
+    target_root: Path,
+    season: int,
+    *,
+    pure_add: bool,
+    result: ReplaceResult,
+) -> None:
+    backup, moved, skipped, errors = _season_extras_plan(
+        candidate_root, target_root, season, pure_add=pure_add, dry_run=True
+    )
+    result.extras_backup = backup
+    result.extras.extend(moved)
+    result.extras_skipped.extend(skipped)
+    result.errors.extend(errors)
+
+
+def _apply_season_extras(
+    candidate_root: Path,
+    target_root: Path,
+    season: int,
+    *,
+    pure_add: bool,
+    result: ReplaceResult,
+) -> None:
+    backup, moved, skipped, errors = _season_extras_plan(
+        candidate_root, target_root, season, pure_add=pure_add, dry_run=False
+    )
+    result.extras_backup = backup
+    result.extras.extend(moved)
+    result.extras_skipped.extend(skipped)
+    result.errors.extend(errors)
 
 
 def promote_candidate(

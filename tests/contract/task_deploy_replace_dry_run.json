@@ -18,6 +18,7 @@
   ],
   "extras": [],
   "extras_skipped": [],
+  "extras_backup": null,
   "errors": [],
   "job": "<PATH>/job.json"
 }

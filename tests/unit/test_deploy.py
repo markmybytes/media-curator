@@ -131,6 +131,107 @@ def test_replace_season_carries_extras_and_skips_existing(tmp_path: Path) -> Non
     assert collision_src.read_bytes() == b"replace-me"
 
 
+def test_replace_season_swaps_season_extras_with_backup_and_carries_show_level(
+    tmp_path: Path,
+) -> None:
+    show = tmp_path / "library" / "Show"
+    season = show / "Season 02"
+    season.mkdir(parents=True)
+    (season / "Show - 02.mkv").write_bytes(b"old")
+    old_extra = show / "EXTRA" / "Season 02" / "SPs" / "NCOP.mkv"
+    old_extra.parent.mkdir(parents=True)
+    old_extra.write_bytes(b"old-extra")
+    old_only = show / "EXTRA" / "Season 02" / "old-only.txt"
+    old_only.write_bytes(b"old-only")
+    show_level_target = show / "EXTRA" / "existing.txt"
+    show_level_target.write_bytes(b"keep")
+    candidate = tmp_path / "candidate"
+    (candidate / "Season 02").mkdir(parents=True)
+    (candidate / "Season 02" / "Show - 02.mkv").write_bytes(b"new")
+    new_extra = candidate / "EXTRA" / "Season 02" / "SPs" / "NCOP.mkv"
+    new_extra.parent.mkdir(parents=True)
+    new_extra.write_bytes(b"new-extra")
+    show_level_src = candidate / "EXTRA" / "notes.txt"
+    show_level_src.write_bytes(b"notes")
+
+    dry = replace_candidate(candidate, show, scope="season", season=2, dry_run=True)
+
+    assert dry.errors == []
+    assert dry.extras_backup is not None
+    assert dry.extras_backup.name.startswith("Season 02.backup-")
+    assert (new_extra, show / "EXTRA" / "Season 02" / "SPs" / "NCOP.mkv") in dry.extras
+    assert (show_level_src, show / "EXTRA" / "notes.txt") in dry.extras
+    assert old_extra.exists()
+    assert not dry.extras_backup.exists()
+
+    result = replace_candidate(candidate, show, scope="season", season=2)
+
+    assert result.errors == []
+    assert result.extras_backup is not None and result.extras_backup.is_dir()
+    assert (result.extras_backup / "SPs" / "NCOP.mkv").read_bytes() == b"old-extra"
+    assert (result.extras_backup / "old-only.txt").read_bytes() == b"old-only"
+    assert (show / "EXTRA" / "Season 02" / "SPs" / "NCOP.mkv").read_bytes() == b"new-extra"
+    assert not (show / "EXTRA" / "Season 02" / "old-only.txt").exists()
+    assert (show / "EXTRA" / "notes.txt").read_bytes() == b"notes"
+
+
+def test_replace_season_pure_add_creates_season_extras_and_carries_show_level(
+    tmp_path: Path,
+) -> None:
+    show = tmp_path / "library" / "Show"
+    show.mkdir(parents=True)
+    candidate = tmp_path / "candidate"
+    (candidate / "Season 03").mkdir(parents=True)
+    (candidate / "Season 03" / "Show - 03.mkv").write_bytes(b"new")
+    season_extra = candidate / "EXTRA" / "Season 03" / "SPs" / "NCOP.mkv"
+    season_extra.parent.mkdir(parents=True)
+    season_extra.write_bytes(b"extra")
+    show_extra = candidate / "EXTRA" / "menu.mkv"
+    show_extra.write_bytes(b"menu")
+
+    dry = replace_candidate(candidate, show, scope="season", season=3, dry_run=True)
+    assert dry.errors == []
+    assert dry.extras_backup is None
+    assert (
+        season_extra,
+        show / "EXTRA" / "Season 03" / "SPs" / "NCOP.mkv",
+    ) in dry.extras
+    assert (show_extra, show / "EXTRA" / "menu.mkv") in dry.extras
+
+    result = replace_candidate(candidate, show, scope="season", season=3)
+
+    assert result.errors == []
+    assert result.extras_backup is None
+    assert (show / "EXTRA" / "Season 03" / "SPs" / "NCOP.mkv").read_bytes() == b"extra"
+    assert (show / "EXTRA" / "menu.mkv").read_bytes() == b"menu"
+
+
+def test_merge_season_extras_skip_existing_and_move_new(tmp_path: Path) -> None:
+    candidate = tmp_path / "candidate"
+    (candidate / "Season 02").mkdir(parents=True)
+    (candidate / "Season 02" / "Show - 02.mkv").write_bytes(b"new")
+    candidate_extra = candidate / "EXTRA" / "Season 02" / "NCOP.mkv"
+    candidate_extra.parent.mkdir(parents=True)
+    candidate_extra.write_bytes(b"candidate")
+    new_extra = candidate / "EXTRA" / "Season 02" / "new.txt"
+    new_extra.write_bytes(b"new")
+    show = tmp_path / "show"
+    (show / "Season 02").mkdir(parents=True)
+    taken = show / "EXTRA" / "Season 02" / "NCOP.mkv"
+    taken.parent.mkdir(parents=True)
+    taken.write_bytes(b"existing")
+
+    result = merge_candidate(candidate, show, 2)
+
+    assert result.errors == []
+    assert not list((show / "EXTRA").glob("*.backup-*"))
+    assert result.extras == [(new_extra, show / "EXTRA" / "Season 02" / "new.txt")]
+    assert result.extras_skipped == [taken]
+    assert taken.read_bytes() == b"existing"
+    assert (show / "EXTRA" / "Season 02" / "new.txt").read_bytes() == b"new"
+    assert candidate_extra.exists()
+
+
 def test_promote_candidate_and_existing_destination(tmp_path: Path) -> None:
     candidate = tmp_path / "candidate"
     candidate.mkdir()
