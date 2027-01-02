@@ -30,11 +30,12 @@ class EpisodeMapping:
     """Explicit identity for one video file."""
 
     file: str
-    season: int
-    episode: int
-    title: str
+    season: int | None = None
+    episode: int | None = None
+    title: str | None = None
     tmdb_episode_id: int | None = None
     episode_end: int | None = None
+    extra: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +82,14 @@ def _optional_language(value: object, field: str) -> str | None:
     return value
 
 
+def _optional_bool(value: object, field: str) -> bool:
+    if value is None:
+        return False
+    if not isinstance(value, bool):
+        raise MappingError(f"{field} must be a boolean: {value!r}")
+    return value
+
+
 def _relative_file(value: object, field: str) -> str:
     file_name = _nonempty_string(value, field)
     path = Path(file_name)
@@ -111,9 +120,46 @@ def _series_from_dict(value: object) -> SeriesIdentity:
     )
 
 
+def _episode_numbers(episode: EpisodeMapping) -> tuple[int, int, int]:
+    if episode.season is None or episode.episode is None:
+        raise MappingError(f"episode entry {episode.file!r} is missing season or episode")
+    return (
+        episode.season,
+        episode.episode,
+        episode.episode if episode.episode_end is None else episode.episode_end,
+    )
+
+
 def _episode_from_dict(value: object, index: int) -> EpisodeMapping:
     if not isinstance(value, dict):
         raise MappingError(f"episodes[{index}] must be an object")
+
+    extra = _optional_bool(value.get("extra"), f"episodes[{index}].extra")
+    if extra:
+        extra_episode = _optional_nonnegative_int(
+            value.get("episode"), f"episodes[{index}].episode"
+        )
+        extra_end = _optional_nonnegative_int(
+            value.get("episode_end"), f"episodes[{index}].episode_end"
+        )
+        if extra_end is not None and extra_episode is not None and extra_end < extra_episode:
+            raise MappingError(f"episodes[{index}].episode_end must be >= episode")
+        extra_title = (
+            _nonempty_string(value.get("title"), f"episodes[{index}].title")
+            if value.get("title") is not None
+            else None
+        )
+        return EpisodeMapping(
+            file=_relative_file(value.get("file"), f"episodes[{index}].file"),
+            season=_optional_nonnegative_int(value.get("season"), f"episodes[{index}].season"),
+            episode=extra_episode,
+            title=extra_title,
+            tmdb_episode_id=_optional_positive_int(
+                value.get("tmdb_episode_id"), f"episodes[{index}].tmdb_episode_id"
+            ),
+            episode_end=extra_end,
+            extra=True,
+        )
 
     episode = _nonnegative_int(value.get("episode"), f"episodes[{index}].episode")
     episode_end = _optional_nonnegative_int(
@@ -151,18 +197,12 @@ def from_dict(value: object) -> EpisodeMap:
     if len(basenames) != len(set(basenames)):
         raise MappingError("episode file basenames must be unique")
 
-    numbers = [(episode.season, episode.episode) for episode in episodes]
+    numbered = [episode for episode in episodes if not episode.extra]
+    numbers = [(episode.season, episode.episode) for episode in numbered]
     if len(numbers) != len(set(numbers)):
         raise MappingError("season/episode pairs must be unique")
 
-    ranges = [
-        (
-            episode.season,
-            episode.episode,
-            episode.episode if episode.episode_end is None else episode.episode_end,
-        )
-        for episode in episodes
-    ]
+    ranges = [_episode_numbers(episode) for episode in numbered]
     for i, (season_a, start_a, end_a) in enumerate(ranges):
         for season_b, start_b, end_b in ranges[i + 1 :]:
             if season_a == season_b and start_a <= end_b and start_b <= end_a:
@@ -197,14 +237,17 @@ def to_dict(episode_map: EpisodeMap) -> dict[str, object]:
             series_dict[key] = value
 
     for episode in episode_map.episodes:
-        episode_dict: dict[str, object] = {
-            "file": episode.file,
-            "season": episode.season,
-            "episode": episode.episode,
-        }
+        episode_dict: dict[str, object] = {"file": episode.file}
+        if episode.extra:
+            episode_dict["extra"] = True
+        if episode.season is not None:
+            episode_dict["season"] = episode.season
+        if episode.episode is not None:
+            episode_dict["episode"] = episode.episode
         if episode.episode_end is not None:
             episode_dict["episode_end"] = episode.episode_end
-        episode_dict["title"] = episode.title
+        if episode.title is not None:
+            episode_dict["title"] = episode.title
         if episode.tmdb_episode_id is not None:
             episode_dict["tmdb_episode_id"] = episode.tmdb_episode_id
         episodes.append(episode_dict)

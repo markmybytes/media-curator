@@ -36,6 +36,15 @@ def test_valid_map_round_trip() -> None:
     assert to_dict(episode_map) == _valid_map()
 
 
+def test_extra_entry_round_trip_omits_absent_optional_fields() -> None:
+    mapping = {
+        "series": {"title": "Show"},
+        "episodes": [{"file": "Extras/NCOP01.mkv", "extra": True}],
+    }
+
+    assert to_dict(from_dict(mapping)) == mapping
+
+
 def test_load_json(tmp_path: Path) -> None:
     path = tmp_path / "episode-map.json"
     path.write_text(json.dumps(_valid_map()), encoding="utf-8")
@@ -96,6 +105,44 @@ def test_episode_validation_rejections(index: int, override: dict[str, Any], mat
     value["episodes"][index] = override
 
     with pytest.raises(MappingError, match=match):
+        from_dict(value)
+
+
+def test_extra_entry_allows_missing_episode_fields() -> None:
+    value = {
+        "series": {"title": "Show"},
+        "episodes": [
+            _episode(),
+            {"file": "Extras/NCOP01.mkv", "extra": True},
+            {"file": "Extras/menu.mkv", "extra": True, "title": "Menu"},
+        ],
+    }
+
+    episode_map = from_dict(value)
+
+    extra = episode_map.episodes[1]
+    assert extra.extra is True
+    assert extra.season is None
+    assert extra.episode is None
+    assert extra.title is None
+    assert to_dict(episode_map) == value
+
+
+def test_extra_entry_does_not_participate_in_episode_number_uniqueness() -> None:
+    value = _valid_map()
+    value["episodes"].append({"file": "Extras/copy.mkv", "extra": True, "season": 1, "episode": 1})
+
+    episode_map = from_dict(value)
+
+    assert len(episode_map.episodes) == 3
+
+
+@pytest.mark.parametrize("bad", ["yes", 1, {}])
+def test_invalid_extra_value_rejected(bad: object) -> None:
+    value = _valid_map()
+    value["episodes"][0]["extra"] = bad
+
+    with pytest.raises(MappingError, match=r"episodes\[0\]\.extra must be a boolean: "):
         from_dict(value)
 
 

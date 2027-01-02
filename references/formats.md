@@ -91,7 +91,8 @@ Classification comparisons (merge versus replace) run on mapped episode numbers 
 {"series": {"title": "Show", "year": 2026, "original_language": "ja", "tmdb_id": 123, "tvdb_id": 456, "anilist_id": 789},
  "episodes": [
    {"file": "Show - 01.mkv", "season": 1, "episode": 1, "title": "Episode One", "tmdb_episode_id": 321},
-   {"file": "Show - SP01.mkv", "season": 0, "episode": 2, "title": "Special Two", "tmdb_episode_id": 654}]}
+   {"file": "Show - SP01.mkv", "season": 0, "episode": 2, "title": "Special Two", "tmdb_episode_id": 654},
+   {"file": "Extras/NCOP01.mkv", "extra": true}]}
 ```
 
 Validation:
@@ -102,7 +103,8 @@ Validation:
 - `file`: safe relative path from the root passed to `inventory`, `nfo`, `organize`, and `verify`. Reject absolute paths, `..`, backslashes, and NUL bytes.
 - `season`, `episode`: non-negative integers. `episode_end`: optional non-negative integer. When present it must be `>= episode`. Expanded ranges must not overlap any other episode range in the same season (a single episode counts as a one-point range). `season: 0`: specials.
 - `title`: required non-empty string.
-- File paths: unique. File basenames: unique. `(season, episode)`: unique.
+- `extra`: optional boolean. `true` marks a non-episode file (NCOP/NCED/menu/IV/sample) that the agent classified as junk. `season`, `episode`, and `title` become optional, and the entry skips episode-number uniqueness and overlap rules. Organize places it under `EXTRA/` and writes no episode NFO.
+- File paths: unique. File basenames: unique. `(season, episode)`: unique for non-extra entries.
 - Provider IDs: optional positive integers.
 - `series.tmdb_id`: TMDB show id for TV or movie id for movies. Never a season id.
 - `tmdb_episode_id`: episode id only. Not a substitute for `series.tmdb_id`.

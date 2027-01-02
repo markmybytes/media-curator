@@ -343,7 +343,7 @@ def place_staged_subtitles(
     dry_run: bool = False,
 ) -> MappedSubtitleResult:
     """Move staged subtitles beside their mapped videos."""
-    from media_curator.organize import series_directory_name, under_subs
+    from media_curator.organize import EXTRA_DIR, series_directory_name, under_subs
 
     file_ops = FileOps(dry_run=dry_run, transfer_mode="move", logger=lambda _line: None)
     result = MappedSubtitleResult(placed=[], errors=[])
@@ -356,7 +356,12 @@ def place_staged_subtitles(
 
     for episode in episode_map.episodes:
         source_video = staging_root / episode.file
-        destination_video = series_dir / f"Season {episode.season:02d}" / source_video.name
+        if episode.extra:
+            destination_video = series_dir / EXTRA_DIR / episode.file
+        elif episode.season is not None:
+            destination_video = series_dir / f"Season {episode.season:02d}" / source_video.name
+        else:
+            continue
         for unit in units:
             if any(path in handled for path in unit.paths):
                 continue

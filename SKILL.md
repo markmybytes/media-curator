@@ -95,7 +95,9 @@ Collect only missing values:
    per `references/formats.md` (§Episode map) and `references/analysis.md`
    (§1.5 ladder). High-confidence items pass silently. Every episode
    number needs evidence. An offset with no TMDB listing stays unmapped.
-   Files of a different show never enter the map. Then `task organize` →
+   Files of a different show never enter the map. Map junk videos (NCOP,
+   NCED, menu, IV, sample) with `"extra": true`. They land in `EXTRA/`.
+   Then `task organize` →
    `task verify` → HOLD. Report progress in Shape 1 between long copies.
    Record a failed release with its reason and skip it.
 3. **Gate (one approval per batch).** Present Shape 2: the per-release

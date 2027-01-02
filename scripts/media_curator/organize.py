@@ -213,6 +213,8 @@ def write_episode_nfo(
     exists = nfo_path.exists()
     if exists and not force:
         return "skipped"
+    if episode.title is None or episode.season is None or episode.episode is None:
+        raise ValueError(f"Episode mapping is incomplete: {episode.file}")
     content = generate_nfo_content(
         episode.title,
         episode.season,
@@ -239,6 +241,8 @@ def generate_mapped_episode_nfos(
     skipped: list[Path] = []
     errors: list[str] = []
     for episode in episode_map.episodes:
+        if episode.extra:
+            continue
         video = (root / episode.file).resolve()
         nfo_path = video.with_suffix(".nfo")
         try:
@@ -565,6 +569,11 @@ def _plan_episodes(
     series_dir = library_root / series_directory_name(episode_map.series)
     claimed: dict[tuple[str, str], Path] = {}
     for episode in episode_map.episodes:
+        if episode.extra:
+            continue
+        if episode.season is None:
+            errors.append(f"Incomplete episode entry: {episode.file}")
+            continue
         source = (source_root / episode.file).resolve()
         try:
             source.relative_to(source_root)
@@ -797,6 +806,11 @@ def verify_mapped_library(candidate_root: Path, episode_map: EpisodeMap) -> Veri
     checked: list[str] = []
     errors: list[str] = []
     for episode in episode_map.episodes:
+        if episode.extra:
+            continue
+        if episode.season is None or episode.episode is None or episode.title is None:
+            errors.append(f"Incomplete episode entry: {episode.file}")
+            continue
         video = series_dir / f"Season {episode.season:02d}" / Path(episode.file).name
         checked.append(str(video))
         if not video.is_file():
