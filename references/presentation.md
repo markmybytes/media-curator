@@ -29,9 +29,13 @@ follows the user.
 <at most one question, in Shape 3 format; may be the next-step approval; omit when none>
 ```
 
-A "no torrent" cell for a season row needs the wiki episode list boundary
-check. If you cannot check the boundary, the cell says "boundary
-unverified".
+The wiki episode list boundary check is a required step of Shape 1. Call
+the cell "boundary unknown after lookup" only after a failed lookup
+attempt (tool unavailable, no wiki page). A cell that claims a missing
+candidate ("no S02 candidate in qBit") needs the boundary check. Without
+the check, the cell reports the unknown boundary and nothing else. Name a
+candidate in a cell only after you check its title names the same show
+(romaji ↔ kanji ↔ English aliases).
 
 ## Shape 2 — Batch plan (the one approval per batch)
 

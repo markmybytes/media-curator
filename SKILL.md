@@ -23,11 +23,28 @@ Then branch on the request:
 - **No explicit instruction.** Observe read-only (`notion list --status
   Downloading` + `Blocked` rows, joined with `qbittorrent list`), report
   in Shape 1, suggest one next step in outcome language. Write nothing
-  until the user answers. Before you assign a torrent to a season row or
-  report a season row as no-match, check the wiki episode list for that
-  show. The episode range must fit that list (`references/analysis.md` §1.1
-  evidence triangle). A torrent with `S01` tokens whose range starts past
-  another season's boundary belongs to the later row.
+  until the user answers. Read-only observing forbids writes, not
+  research.
+
+  Before you assign a torrent to a season row, or report a season row as
+  no-match, check the wiki episode list for that show. This check is a
+  required step. "Cannot check" means the lookup failed or the show has
+  no wiki episode list. It never means "chose not to check". The episode
+  range must fit that list (`references/analysis.md` §1.1 evidence
+  triangle). A torrent with `S01` tokens whose range starts past another
+  season's boundary belongs to the later row.
+
+  Season tokens in torrent names and file names (`S01`, `S01E13`) are
+  release-group scheme facts. They are never proof of the Notion season.
+  Never state that a season row has no candidate from a token. If the
+  boundary stays unknown after a real lookup attempt, the row reports
+  "boundary unknown after lookup" and claims nothing about candidates.
+
+  qBit↔Notion title joins cross scripts: romaji ↔ kanji ↔ English (Ron
+  Kamonohashi = 鴨乃橋論的禁忌推理). Name a candidate as "the candidate" for
+  a row only after you check its title names the same show. A torrent bound
+  to another row (check the bound job's `qbit_name`) is never this row's
+  candidate.
 
 References load on demand: `init.md` (read before any `init` run),
 `formats.md` (data shapes), `workflow.md` (flow behavior), `analysis.md`
