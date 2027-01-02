@@ -87,6 +87,30 @@ def test_place_staged_subtitles_dry_run_and_apply(tmp_path: Path) -> None:
     assert dest.read_bytes() == b"s1"
 
 
+def test_place_staged_subtitles_extra_entry_uses_season_grammar(tmp_path: Path) -> None:
+    staging = tmp_path / "staging"
+    (staging / "Extras").mkdir(parents=True)
+    (staging / "Extras" / "NCOP.mkv").write_bytes(b"video")
+    (staging / "Extras" / "NCOP.en.srt").write_bytes(b"sub")
+    candidate = tmp_path / "candidate"
+    mapping = from_dict(
+        {
+            "series": {"title": "Show"},
+            "episodes": [
+                {"file": "Show - 01.mkv", "season": 1, "episode": 1, "title": "One"},
+                {"file": "Extras/NCOP.mkv", "extra": True, "season": 2},
+            ],
+        }
+    )
+
+    result = place_staged_subtitles(staging, candidate, mapping)
+
+    dest = candidate / "EXTRA" / "Season 02" / "Extras" / "NCOP.en.srt"
+    assert result.errors == []
+    assert result.placed == [(staging / "Extras" / "NCOP.en.srt", dest)]
+    assert dest.is_file()
+
+
 def test_place_movie_subtitles_validates_movie_folder(tmp_path: Path) -> None:
     missing = place_movie_subtitles(tmp_path, tmp_path / "Absent")
     assert missing.errors == [f"Missing movie folder: {(tmp_path / 'Absent').resolve()}"]

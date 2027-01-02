@@ -178,7 +178,7 @@ def test_organize_mapped_series_apply_places_video_nfo_subtitles_extras(
     assert (series_dir / "Season 01" / "Show - 01.nfo").is_file()
     assert (series_dir / "Season 01" / "Show - 01.zh-hant.srt").is_file()
     assert (series_dir / "poster.jpg").is_file()
-    assert (series_dir / EXTRA_DIR / "notes.txt").is_file()
+    assert (series_dir / EXTRA_DIR / "Season 01" / "notes.txt").is_file()
     assert result.subtitle_states == [(series_dir / "Season 01" / "Show - 01.mkv", "verified")]
 
 
@@ -203,9 +203,9 @@ def test_organize_series_extra_video_lands_in_extra_without_nfo(tmp_path: Path) 
 
     assert result.errors == []
     assert (series_dir / "Season 01" / "Show - 01.mkv").is_file()
-    assert (series_dir / EXTRA_DIR / "Extras" / "NCOP01.mkv").read_bytes() == b"junk"
+    assert (series_dir / EXTRA_DIR / "Season 01" / "Extras" / "NCOP01.mkv").read_bytes() == b"junk"
     assert not (series_dir / "Season 01" / "NCOP01.mkv").exists()
-    assert not (series_dir / EXTRA_DIR / "Extras" / "NCOP01.nfo").exists()
+    assert not (series_dir / EXTRA_DIR / "Season 01" / "Extras" / "NCOP01.nfo").exists()
     verify = verify_mapped_library(series_dir, episode_map)
     assert verify.errors == []
     assert len(verify.checked) == 1
@@ -217,6 +217,34 @@ def test_organize_series_extra_video_lands_in_extra_without_nfo(tmp_path: Path) 
     assert nfos.errors == []
     assert nfos.created == [nfo_root / "Show - 01.nfo"]
     assert all("NCOP" not in str(path) for path in nfos.created + nfos.updated)
+
+
+def test_organize_series_extra_season_attribution_cases(tmp_path: Path) -> None:
+    staging = tmp_path / "staging"
+    (staging / "SPs").mkdir(parents=True)
+    (staging / "Show - 01.mkv").write_bytes(b"video1")
+    (staging / "Show - 02.mkv").write_bytes(b"video2")
+    (staging / "SPs" / "NCOP.mkv").write_bytes(b"junk")
+    (staging / "notes.txt").write_bytes(b"text")
+    library = tmp_path / "library"
+    episode_map = from_dict(
+        {
+            "series": {"title": "Show"},
+            "episodes": [
+                {"file": "Show - 01.mkv", "season": 1, "episode": 1, "title": "One"},
+                {"file": "Show - 02.mkv", "season": 2, "episode": 1, "title": "Two"},
+                {"file": "SPs/NCOP.mkv", "extra": True, "season": 2},
+            ],
+        }
+    )
+
+    result = organize_mapped_series(staging, library, episode_map)
+    series_dir = library / "Show"
+
+    assert result.errors == []
+    assert (series_dir / EXTRA_DIR / "Season 02" / "SPs" / "NCOP.mkv").is_file()
+    assert (series_dir / EXTRA_DIR / "notes.txt").is_file()
+    assert not (series_dir / EXTRA_DIR / "Season 01").exists()
 
 
 def test_organize_series_part_file_blocks_before_any_move(tmp_path: Path) -> None:

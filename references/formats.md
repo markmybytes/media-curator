@@ -177,7 +177,10 @@ Validation: every planned file exists under the staging root and the plan assign
 
 Extras:
 
-- Canonical rule: every non-episode, non-artwork, non-episode-NFO file (videos, subtitles, text, discs) moves to `EXTRA/` under the candidate and deploys with it. The CLI never drops or strands a file.
+- Canonical rule: every non-episode, non-artwork, non-episode-NFO file (videos, subtitles, text, discs) moves under `EXTRA/` in the candidate and deploys with it. The CLI never drops or strands a file.
+- Season grammar: season-attributed extras land in `EXTRA/Season NN/<source-relative path>` (zero-padded NN, torrent folder structure kept); show-level extras land in `EXTRA/<source-relative path>`. Movies stay flat: `<Movie>/EXTRA/<source-relative path>`.
+- Season attribution: a mapped `extra: true` entry with a `season` value uses that season; else, if every mapped episode entry shares one season value (single-season release), extras default to that season; else (multi-season pack or no episodes) they are show-level with no Season prefix.
+- Existing files are never overwritten: same path already there skips and reports.
 - Keep artwork in the movie or series folder. Do not claim Jellyfin indexes `EXTRA/`.
 
 NFO minimum:

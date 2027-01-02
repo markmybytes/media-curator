@@ -644,9 +644,25 @@ def _episode_subtitle_state(
     return item.destination, subtitle_state_label(probe, has_sidecar=sidecar)
 
 
+def extra_season(episode_map: EpisodeMap, episode: EpisodeMapping | None = None) -> int | None:
+    """Season attribution for an extra: explicit extra season, else single-season release."""
+    if episode is not None and episode.extra and episode.season is not None:
+        return episode.season
+    seasons = {item.season for item in episode_map.episodes if not item.extra}
+    return next(iter(seasons)) if len(seasons) == 1 else None
+
+
+def extra_directory(root: Path, season: int | None) -> Path:
+    """EXTRA root for a season-attributed or show-level extra."""
+    if season is None:
+        return root / EXTRA_DIR
+    return root / EXTRA_DIR / f"Season {season:02d}"
+
+
 def _archive_extras(
     source_root: Path,
     series_dir: Path,
+    episode_map: EpisodeMap,
     placed: list[_PlacedEpisode],
     subtitles_placed: list[tuple[Path, Path]],
     *,
@@ -658,6 +674,12 @@ def _archive_extras(
     episode_nfos = {
         item.source.with_suffix(".nfo"): item.destination.with_suffix(".nfo") for item in placed
     }
+    explicit_extra_seasons = {
+        source_root / item.file: item.season
+        for item in episode_map.episodes
+        if item.extra and item.season is not None
+    }
+    default_extra_season = extra_season(episode_map)
     stems_by_parent: dict[Path, set[str]] = {}
     for item in placed:
         stems_by_parent.setdefault(item.source.parent, set()).add(item.source.stem)
@@ -673,11 +695,13 @@ def _archive_extras(
             pairs_with_stem(path, stem) for stem in stems_by_parent.get(path.parent, ())
         ):
             continue
-        destination = (
-            series_dir / path.name
-            if is_artwork(path)
-            else episode_nfos.get(path, series_dir / EXTRA_DIR / relative)
-        )
+        if is_artwork(path):
+            destination = series_dir / path.name
+        elif path in episode_nfos:
+            destination = episode_nfos[path]
+        else:
+            season = explicit_extra_seasons.get(path, default_extra_season)
+            destination = extra_directory(series_dir, season) / relative
         if destination.exists():
             continue
         try:
@@ -769,6 +793,7 @@ def organize_mapped_series(
     extras, extra_errors = _archive_extras(
         source_root,
         series_dir,
+        episode_map,
         placed + already_placed,
         subtitles.placed,
         dry_run=dry_run,
