@@ -29,6 +29,10 @@ follows the user.
 <at most one question, in Shape 3 format; may be the next-step approval; omit when none>
 ```
 
+A "no torrent" cell for a season row needs the wiki episode list boundary
+check. If you cannot check the boundary, the cell says "boundary
+unverified".
+
 ## Shape 2 — Batch plan (the one approval per batch)
 
 Before any deploy. One table per release, then one exceptions table, then the

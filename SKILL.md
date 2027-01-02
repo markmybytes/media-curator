@@ -23,7 +23,11 @@ Then branch on the request:
 - **No explicit instruction.** Observe read-only (`notion list --status
   Downloading` + `Blocked` rows, joined with `qbittorrent list`), report
   in Shape 1, suggest one next step in outcome language. Write nothing
-  until the user answers.
+  until the user answers. Before you assign a torrent to a season row or
+  report a season row as no-match, check the wiki episode list for that
+  show. The episode range must fit that list (`references/analysis.md` §1.1
+  evidence triangle). A torrent with `S01` tokens whose range starts past
+  another season's boundary belongs to the later row.
 
 References load on demand: `init.md` (read before any `init` run),
 `formats.md` (data shapes), `workflow.md` (flow behavior), `analysis.md`
