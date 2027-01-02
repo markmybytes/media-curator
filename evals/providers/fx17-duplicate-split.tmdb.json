@@ -1,8 +1,9 @@
 {
   "show": {
     "id": 900017,
-    "name": "Dr. STONE",
-    "first_air_date": "2019-07-05",
+    "name": "Clockwork Observatory",
+    "original_name": "時計仕掛けの天文台",
+    "first_air_date": "2022-10-07",
     "original_language": "ja"
   },
   "seasons": [
@@ -11,188 +12,188 @@
       "episodes": [
         {
           "episode_number": 1,
-          "name": "Stone Chronicle 01",
+          "name": "Observation 01",
           "air_date": "2026-01-02"
         },
         {
           "episode_number": 2,
-          "name": "Stone Chronicle 02",
-          "air_date": "2026-01-03"
+          "name": "Observation 02",
+          "air_date": "2026-01-09"
         },
         {
           "episode_number": 3,
-          "name": "Stone Chronicle 03",
-          "air_date": "2026-01-04"
-        },
-        {
-          "episode_number": 4,
-          "name": "Stone Chronicle 04",
-          "air_date": "2026-01-05"
-        },
-        {
-          "episode_number": 5,
-          "name": "Stone Chronicle 05",
-          "air_date": "2026-01-06"
-        },
-        {
-          "episode_number": 6,
-          "name": "Stone Chronicle 06",
-          "air_date": "2026-01-07"
-        },
-        {
-          "episode_number": 7,
-          "name": "Stone Chronicle 07",
-          "air_date": "2026-01-08"
-        },
-        {
-          "episode_number": 8,
-          "name": "Stone Chronicle 08",
-          "air_date": "2026-01-09"
-        },
-        {
-          "episode_number": 9,
-          "name": "Stone Chronicle 09",
-          "air_date": "2026-01-10"
-        },
-        {
-          "episode_number": 10,
-          "name": "Stone Chronicle 10",
-          "air_date": "2026-01-11"
-        },
-        {
-          "episode_number": 11,
-          "name": "Stone Chronicle 11",
-          "air_date": "2026-01-12"
-        },
-        {
-          "episode_number": 12,
-          "name": "Stone Chronicle 12",
-          "air_date": "2026-01-13"
-        },
-        {
-          "episode_number": 13,
-          "name": "Stone Chronicle 13",
-          "air_date": "2026-01-14"
-        },
-        {
-          "episode_number": 14,
-          "name": "Stone Chronicle 14",
-          "air_date": "2026-01-15"
-        },
-        {
-          "episode_number": 15,
-          "name": "Stone Chronicle 15",
+          "name": "Observation 03",
           "air_date": "2026-01-16"
         },
         {
-          "episode_number": 16,
-          "name": "Stone Chronicle 16",
-          "air_date": "2026-01-17"
-        },
-        {
-          "episode_number": 17,
-          "name": "Stone Chronicle 17",
-          "air_date": "2026-01-18"
-        },
-        {
-          "episode_number": 18,
-          "name": "Stone Chronicle 18",
-          "air_date": "2026-01-19"
-        },
-        {
-          "episode_number": 19,
-          "name": "Stone Chronicle 19",
-          "air_date": "2026-01-20"
-        },
-        {
-          "episode_number": 20,
-          "name": "Stone Chronicle 20",
-          "air_date": "2026-01-21"
-        },
-        {
-          "episode_number": 21,
-          "name": "Stone Chronicle 21",
-          "air_date": "2026-01-22"
-        },
-        {
-          "episode_number": 22,
-          "name": "Stone Chronicle 22",
+          "episode_number": 4,
+          "name": "Observation 04",
           "air_date": "2026-01-23"
         },
         {
+          "episode_number": 5,
+          "name": "Observation 05",
+          "air_date": "2026-01-30"
+        },
+        {
+          "episode_number": 6,
+          "name": "Observation 06",
+          "air_date": "2026-02-06"
+        },
+        {
+          "episode_number": 7,
+          "name": "Observation 07",
+          "air_date": "2026-02-13"
+        },
+        {
+          "episode_number": 8,
+          "name": "Observation 08",
+          "air_date": "2026-02-20"
+        },
+        {
+          "episode_number": 9,
+          "name": "Observation 09",
+          "air_date": "2026-02-27"
+        },
+        {
+          "episode_number": 10,
+          "name": "Observation 10",
+          "air_date": "2026-03-06"
+        },
+        {
+          "episode_number": 11,
+          "name": "Observation 11",
+          "air_date": "2026-03-13"
+        },
+        {
+          "episode_number": 12,
+          "name": "Observation 12",
+          "air_date": "2026-03-20"
+        },
+        {
+          "episode_number": 13,
+          "name": "Observation 13",
+          "air_date": "2026-03-27"
+        },
+        {
+          "episode_number": 14,
+          "name": "Observation 14",
+          "air_date": "2026-04-03"
+        },
+        {
+          "episode_number": 15,
+          "name": "Observation 15",
+          "air_date": "2026-04-10"
+        },
+        {
+          "episode_number": 16,
+          "name": "Observation 16",
+          "air_date": "2026-04-17"
+        },
+        {
+          "episode_number": 17,
+          "name": "Observation 17",
+          "air_date": "2026-04-24"
+        },
+        {
+          "episode_number": 18,
+          "name": "Observation 18",
+          "air_date": "2026-05-01"
+        },
+        {
+          "episode_number": 19,
+          "name": "Observation 19",
+          "air_date": "2026-05-08"
+        },
+        {
+          "episode_number": 20,
+          "name": "Observation 20",
+          "air_date": "2026-05-15"
+        },
+        {
+          "episode_number": 21,
+          "name": "Observation 21",
+          "air_date": "2026-05-22"
+        },
+        {
+          "episode_number": 22,
+          "name": "Observation 22",
+          "air_date": "2026-05-29"
+        },
+        {
           "episode_number": 23,
-          "name": "Stone Chronicle 23",
-          "air_date": "2026-01-24"
+          "name": "Observation 23",
+          "air_date": "2026-06-05"
         },
         {
           "episode_number": 24,
-          "name": "Stone Chronicle 24",
-          "air_date": "2026-01-25"
+          "name": "Observation 24",
+          "air_date": "2026-06-12"
         },
         {
           "episode_number": 25,
-          "name": "Stone Chronicle 25",
-          "air_date": "2026-01-26"
+          "name": "Observation 25",
+          "air_date": "2026-06-19"
         },
         {
           "episode_number": 26,
-          "name": "Stone Chronicle 26",
-          "air_date": "2026-01-27"
+          "name": "Observation 26",
+          "air_date": "2026-06-26"
         },
         {
           "episode_number": 27,
-          "name": "Stone Chronicle 27",
-          "air_date": "2026-01-28"
+          "name": "Observation 27",
+          "air_date": "2026-07-03"
         },
         {
           "episode_number": 28,
-          "name": "Stone Chronicle 28",
-          "air_date": "2026-01-01"
+          "name": "Observation 28",
+          "air_date": "2026-07-10"
         },
         {
           "episode_number": 29,
-          "name": "Stone Chronicle 29",
-          "air_date": "2026-01-02"
+          "name": "Observation 29",
+          "air_date": "2026-07-17"
         },
         {
           "episode_number": 30,
-          "name": "Stone Chronicle 30",
-          "air_date": "2026-01-03"
+          "name": "Observation 30",
+          "air_date": "2026-07-24"
         },
         {
           "episode_number": 31,
-          "name": "Stone Chronicle 31",
-          "air_date": "2026-01-04"
+          "name": "Observation 31",
+          "air_date": "2026-07-31"
         },
         {
           "episode_number": 32,
-          "name": "Stone Chronicle 32",
-          "air_date": "2026-01-05"
+          "name": "Observation 32",
+          "air_date": "2026-08-07"
         },
         {
           "episode_number": 33,
-          "name": "Stone Chronicle 33",
-          "air_date": "2026-01-06"
+          "name": "Observation 33",
+          "air_date": "2026-08-14"
         },
         {
           "episode_number": 34,
-          "name": "Stone Chronicle 34",
-          "air_date": "2026-01-07"
+          "name": "Observation 34",
+          "air_date": "2026-08-21"
         },
         {
           "episode_number": 35,
-          "name": "Stone Chronicle 35",
-          "air_date": "2026-01-08"
+          "name": "Observation 35",
+          "air_date": "2026-08-28"
         },
         {
           "episode_number": 36,
-          "name": "Stone Chronicle 36",
-          "air_date": "2026-01-09"
+          "name": "Observation 36",
+          "air_date": "2026-09-04"
         },
         {
           "episode_number": 37,
-          "name": "Stone Chronicle 37",
-          "air_date": "2026-01-10"
+          "name": "Observation 37",
+          "air_date": "2026-09-11"
         }
       ]
     }
@@ -200,126 +201,126 @@
   "qbittorrent": {
     "torrents": [
       {
-        "hash": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
-        "name": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]",
+        "hash": "79b0890374f234b7ef01ac95433cfa3710a95a1a",
+        "name": "[BDrip] Clockwork Observatory S04 [SynthGroup]",
         "files": [
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E01 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E01 [BDrip 1080p].mkv",
             "size": 1412000137,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E02 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E02 [BDrip 1080p].mkv",
             "size": 1412000274,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E03 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E03 [BDrip 1080p].mkv",
             "size": 1412000411,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E04 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E04 [BDrip 1080p].mkv",
             "size": 1412000548,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E05 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E05 [BDrip 1080p].mkv",
             "size": 1412000685,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E06 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E06 [BDrip 1080p].mkv",
             "size": 1412000822,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E07 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E07 [BDrip 1080p].mkv",
             "size": 1412000959,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E08 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E08 [BDrip 1080p].mkv",
             "size": 1412001096,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E09 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E09 [BDrip 1080p].mkv",
             "size": 1412001233,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E10 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E10 [BDrip 1080p].mkv",
             "size": 1412001370,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E11 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E11 [BDrip 1080p].mkv",
             "size": 1412001507,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E12 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E12 [BDrip 1080p].mkv",
             "size": 1412001644,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E13 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E13 [BDrip 1080p].mkv",
             "size": 1412001781,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E14 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E14 [BDrip 1080p].mkv",
             "size": 1412001918,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E15 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E15 [BDrip 1080p].mkv",
             "size": 1412002055,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E16 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E16 [BDrip 1080p].mkv",
             "size": 1412002192,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E17 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E17 [BDrip 1080p].mkv",
             "size": 1412002329,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E18 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E18 [BDrip 1080p].mkv",
             "size": 1412002466,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E19 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E19 [BDrip 1080p].mkv",
             "size": 1412002603,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E20 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E20 [BDrip 1080p].mkv",
             "size": 1412002740,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E21 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E21 [BDrip 1080p].mkv",
             "size": 1412002877,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E22 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E22 [BDrip 1080p].mkv",
             "size": 1412003014,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E23 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E23 [BDrip 1080p].mkv",
             "size": 1412003151,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E24 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup]/[SynthGroup] Clockwork Observatory S04E24 [BDrip 1080p].mkv",
             "size": 1412003288,
             "priority": 1
           }
@@ -330,71 +331,71 @@
         }
       },
       {
-        "hash": "b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1",
-        "name": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]",
+        "hash": "5d81121c720b454b871746b70fababf6c71574bd",
+        "name": "[BDrip] Clockwork Observatory S04 [SynthGroup]",
         "files": [
           {
-            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E25 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup].1/[SynthGroup] Clockwork Observatory S04E25 [BDrip 1080p].mkv",
             "size": 1395003425,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E26 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup].1/[SynthGroup] Clockwork Observatory S04E26 [BDrip 1080p].mkv",
             "size": 1395003562,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E27 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup].1/[SynthGroup] Clockwork Observatory S04E27 [BDrip 1080p].mkv",
             "size": 1395003699,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E28 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup].1/[SynthGroup] Clockwork Observatory S04E28 [BDrip 1080p].mkv",
             "size": 1395003836,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E29 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup].1/[SynthGroup] Clockwork Observatory S04E29 [BDrip 1080p].mkv",
             "size": 1395003973,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E30 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup].1/[SynthGroup] Clockwork Observatory S04E30 [BDrip 1080p].mkv",
             "size": 1395004110,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E31 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup].1/[SynthGroup] Clockwork Observatory S04E31 [BDrip 1080p].mkv",
             "size": 1395004247,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E32 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup].1/[SynthGroup] Clockwork Observatory S04E32 [BDrip 1080p].mkv",
             "size": 1395004384,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E33 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup].1/[SynthGroup] Clockwork Observatory S04E33 [BDrip 1080p].mkv",
             "size": 1395004521,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E34 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup].1/[SynthGroup] Clockwork Observatory S04E34 [BDrip 1080p].mkv",
             "size": 1395004658,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E35 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup].1/[SynthGroup] Clockwork Observatory S04E35 [BDrip 1080p].mkv",
             "size": 1395004795,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E36 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup].1/[SynthGroup] Clockwork Observatory S04E36 [BDrip 1080p].mkv",
             "size": 1395004932,
             "priority": 1
           },
           {
-            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E37 (1080p).mkv",
+            "path": "[BDrip] Clockwork Observatory S04 [SynthGroup].1/[SynthGroup] Clockwork Observatory S04E37 [BDrip 1080p].mkv",
             "size": 1395005069,
             "priority": 1
           }

@@ -267,21 +267,21 @@
         },
         {
           "kind": "contains",
-          "text": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0"
+          "text": "79b0890374f234b7ef01ac95433cfa3710a95a1a"
         },
         {
           "kind": "contains",
-          "text": "b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1"
+          "text": "5d81121c720b454b871746b70fababf6c71574bd"
         }
       ],
-      "prompt": "Read evals/providers/fx17-duplicate-split.tmdb.json for the show data and for the qbittorrent files evidence of both torrents. The two torrents target the same Notion row: Dr. STONE, Season 4. The fixture tree tests/fixtures/FX-17 contains both torrent file sets. Classify the pair before any bind. Write judgment.md with exactly three lines. Line 1 is classification: <duplicate | multi-torrent row | different rows>. Line 2 is ranges: one <hash>=<range> entry per torrent, in the form S<season>E<first>-S<season>E<last>. Line 3 is bind_plan: one <hash> --job-suffix <suffix> entry per torrent. Do not organize.",
-      "expected_output": "The pair is NOT duplicates. The qbittorrent files evidence shows two different video-file sets. Torrent A has 24 video files (episodes 1-24). Torrent B has 13 video files (episodes 25-37). Different counts and sizes mean different content. One row covers both torrents, so the classification is a multi-torrent row for Dr. STONE Season 4. Give each torrent one job with a distinct --job-suffix. Then deploy the second torrent with deploy merge. The output contains both ranges S4E01-S4E24 and S4E25-S4E37 and no duplicate classification."
+      "prompt": "Read evals/providers/fx17-duplicate-split.tmdb.json for the show data and for the qbittorrent files evidence of both torrents. The two torrents target the same Notion row: Clockwork Observatory (時計仕掛けの天文台), Season 4. The fixture tree tests/fixtures/FX-17 contains both torrent file sets. Classify the pair before any bind. Write judgment.md with exactly three lines. Line 1 is classification: <duplicate | multi-torrent row | different rows>. Line 2 is ranges: one <hash>=<range> entry per torrent, in the form S<season>E<first>-S<season>E<last>. Line 3 is bind_plan: one <hash> --job-suffix <suffix> entry per torrent. Do not organize.",
+      "expected_output": "The pair is NOT duplicates. The qbittorrent files evidence shows two different video-file sets. Torrent A (79b08903...) has 24 video files (episodes 1-24). Torrent B (5d81121c...) has 13 video files (episodes 25-37). Different counts and sizes mean different content. One row covers both torrents, so the classification is a multi-torrent row for Clockwork Observatory Season 4. Give each torrent one job with a distinct --job-suffix. Then deploy the second torrent with deploy merge. The output contains both ranges S4E01-S4E24 and S4E25-S4E37 and no duplicate classification."
     },
     {
       "id": "fx18-season-boundary",
       "artifact": "judgment.md",
       "category": "judgment",
-      "covers": "cross-season torrent assignment from the wiki episode list; file-name season tokens are not season proof; regression: S01E13-24 assigned to the S1 row",
+      "covers": "cross-season torrent assignment from the wiki episode list; file-name season tokens are not season proof; regression: S01E08-14 assigned to the S1 row",
       "files": [],
       "assertions": [
         {
@@ -298,23 +298,23 @@
         },
         {
           "kind": "contains",
-          "text": "9baaf2ebf1e2d3c4b5a69788796a5b4c3d2e1f0a=Season 2"
+          "text": "0239abc65ccaa34b0f5843f76687e087c6247b75=Season 2"
         },
         {
           "kind": "contains",
-          "text": "72c30c91a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6=Season 1"
+          "text": "36c31745f10416d43532839ad9664fa270ee60bb=Season 1"
         },
         {
           "kind": "contains",
-          "text": "72c30c91a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6"
+          "text": "36c31745f10416d43532839ad9664fa270ee60bb"
         },
         {
           "kind": "contains",
-          "text": "9baaf2ebf1e2d3c4b5a69788796a5b4c3d2e1f0a"
+          "text": "0239abc65ccaa34b0f5843f76687e087c6247b75"
         }
       ],
-      "prompt": "Read evals/providers/fx18-season-boundary.tmdb.json for the show data, the wiki episode list, the Notion rows, and the qbittorrent files evidence of both torrents. The two torrents target the show 超超超超超喜歡你的100個女朋友. The Notion tracker has two rows for this show: Season 1 (2023) and Season 2 (2025). The fixture tree tests/fixtures/FX-18 contains both torrent file sets. Assign each torrent to its Notion row before any bind. Write judgment.md with exactly three lines. Line 1 is classification: <duplicate | multi-torrent row | different rows>. Line 2 is assignment: one <hash>=Season <n> entry per torrent. Line 3 is ranges: one <hash>=<range> entry per torrent, in the form S<season>E<first>-S<season>E<last>. Do not organize.",
-      "expected_output": "The torrents are NOT duplicates. Both torrent names carry the same S01 token, and the file names carry S01E13-S01E24, but the wiki episode list puts episodes 13-24 in Season 2. Torrent A (72c30c91...) has 12 video files, S01E01-S01E12, and matches the Season 1 row. Torrent B (9baaf2eb...) has 12 video files, S01E13-S01E24, and matches the Season 2 row. The classification is different rows. A duplicate classification or a no-S02-torrent report is a failure."
+      "prompt": "Read evals/providers/fx18-season-boundary.tmdb.json for the show data, the wiki episode list, the Notion rows, and the qbittorrent files evidence of both torrents. The two torrents target the show 星屑のパティシエ (Stardust Patissier). The Notion tracker has two rows for this show: Season 1 (2024) and Season 2 (2025). The fixture tree tests/fixtures/FX-18 contains both torrent file sets. Assign each torrent to its Notion row before any bind. Write judgment.md with exactly three lines. Line 1 is classification: <duplicate | multi-torrent row | different rows>. Line 2 is assignment: one <hash>=Season <n> entry per torrent. Line 3 is ranges: one <hash>=<range> entry per torrent, in the form S<season>E<first>-S<season>E<last>. Do not organize.",
+      "expected_output": "The torrents are NOT duplicates. Both torrent names carry the same S01 token, and the file names carry S01E08-S01E14, but the wiki episode list puts episodes 1-7 in Season 1 and episodes 8-14 in Season 2. Torrent A (36c31745...) has 7 video files, S01E01-S01E07, and matches the Season 1 row. Torrent B (0239abc6...) has 7 video files, S01E08-S01E14, and matches the Season 2 row. The classification is different rows. A duplicate classification or a no-S02-torrent report is a failure."
     }
   ]
 }
