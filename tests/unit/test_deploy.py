@@ -232,6 +232,105 @@ def test_merge_season_extras_skip_existing_and_move_new(tmp_path: Path) -> None:
     assert candidate_extra.exists()
 
 
+def test_pure_add_matches_unpadded_show_season_and_extra_padding(tmp_path: Path) -> None:
+    show = tmp_path / "library" / "Show"
+    (show / "Season 1").mkdir(parents=True)
+    candidate = tmp_path / "candidate"
+    (candidate / "Season 02").mkdir(parents=True)
+    (candidate / "Season 02" / "Show - 02.mkv").write_bytes(b"video")
+    extra = candidate / "EXTRA" / "Season 02" / "SPs" / "NCOP.mkv"
+    extra.parent.mkdir(parents=True)
+    extra.write_bytes(b"extra")
+
+    result = replace_candidate(candidate, show, scope="season", season=2)
+
+    assert result.errors == []
+    assert (show / "Season 2" / "Show - 02.mkv").read_bytes() == b"video"
+    assert not (show / "Season 02").exists()
+    assert (show / "EXTRA" / "Season 2" / "SPs" / "NCOP.mkv").read_bytes() == b"extra"
+    assert not (show / "EXTRA" / "Season 02").exists()
+
+
+def test_pure_add_matches_padded_show_season_and_extra_padding(tmp_path: Path) -> None:
+    show = tmp_path / "library" / "Show"
+    (show / "Season 01").mkdir(parents=True)
+    candidate = tmp_path / "candidate"
+    (candidate / "Season 02").mkdir(parents=True)
+    (candidate / "Season 02" / "Show - 02.mkv").write_bytes(b"video")
+    extra = candidate / "EXTRA" / "Season 02" / "NCOP.mkv"
+    extra.parent.mkdir(parents=True)
+    extra.write_bytes(b"extra")
+
+    result = replace_candidate(candidate, show, scope="season", season=2)
+
+    assert result.errors == []
+    assert (show / "Season 02" / "Show - 02.mkv").read_bytes() == b"video"
+    assert (show / "EXTRA" / "Season 02" / "NCOP.mkv").read_bytes() == b"extra"
+
+
+def test_pure_add_without_existing_seasons_uses_padded_default(tmp_path: Path) -> None:
+    show = tmp_path / "library" / "Show"
+    show.mkdir(parents=True)
+    candidate = tmp_path / "candidate"
+    (candidate / "Season 01").mkdir(parents=True)
+    (candidate / "Season 01" / "Show - 01.mkv").write_bytes(b"video")
+
+    result = replace_candidate(candidate, show, scope="season", season=1)
+
+    assert result.errors == []
+    assert (show / "Season 01" / "Show - 01.mkv").read_bytes() == b"video"
+
+
+def test_pure_add_padding_tie_uses_sorted_first_season_dir(tmp_path: Path) -> None:
+    show = tmp_path / "library" / "Show"
+    (show / "Season 1").mkdir(parents=True)
+    (show / "Season 02").mkdir(parents=True)
+    candidate = tmp_path / "candidate"
+    (candidate / "Season 03").mkdir(parents=True)
+    (candidate / "Season 03" / "Show - 03.mkv").write_bytes(b"video")
+
+    result = replace_candidate(candidate, show, scope="season", season=3)
+
+    assert result.errors == []
+    assert (show / "Season 03" / "Show - 03.mkv").read_bytes() == b"video"
+
+
+def test_replace_and_merge_follow_unpadded_show_extra_padding(tmp_path: Path) -> None:
+    show = tmp_path / "library" / "Show"
+    (show / "Season 1").mkdir(parents=True)
+    (show / "Season 1" / "Show - 01.mkv").write_bytes(b"old")
+    old_extra = show / "EXTRA" / "Season 1" / "NCOP.mkv"
+    old_extra.parent.mkdir(parents=True)
+    old_extra.write_bytes(b"old-extra")
+    candidate = tmp_path / "candidate"
+    (candidate / "Season 1").mkdir(parents=True)
+    (candidate / "Season 1" / "Show - 01.mkv").write_bytes(b"new")
+    new_extra = candidate / "EXTRA" / "Season 01" / "NCOP.mkv"
+    new_extra.parent.mkdir(parents=True)
+    new_extra.write_bytes(b"new-extra")
+
+    result = replace_candidate(candidate, show, scope="season", season=1)
+
+    assert result.errors == []
+    assert result.extras_backup is not None
+    assert result.extras_backup.name.startswith("Season 1.backup-")
+    assert (result.extras_backup / "NCOP.mkv").read_bytes() == b"old-extra"
+    assert (show / "EXTRA" / "Season 1" / "NCOP.mkv").read_bytes() == b"new-extra"
+    assert not (show / "EXTRA" / "Season 01").exists()
+
+    merge_candidate_root = tmp_path / "merge-candidate"
+    (merge_candidate_root / "Season 1").mkdir(parents=True)
+    (merge_candidate_root / "Season 1" / "new.mkv").write_bytes(b"new-file")
+    merge_extra = merge_candidate_root / "EXTRA" / "Season 01" / "added.txt"
+    merge_extra.parent.mkdir(parents=True)
+    merge_extra.write_bytes(b"added")
+    merged = merge_candidate(merge_candidate_root, show, 1)
+
+    assert merged.errors == []
+    assert (show / "EXTRA" / "Season 1" / "added.txt").read_bytes() == b"added"
+    assert not (show / "EXTRA" / "Season 01").exists()
+
+
 def test_promote_candidate_and_existing_destination(tmp_path: Path) -> None:
     candidate = tmp_path / "candidate"
     candidate.mkdir()

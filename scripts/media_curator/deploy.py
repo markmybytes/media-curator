@@ -67,8 +67,31 @@ def _season_of_extra_relative(rel: Path) -> int | None:
     return int(digits) if digits.isdigit() else None
 
 
+def _season_folder_padded(root: Path) -> bool:
+    if not root.is_dir():
+        return True
+    votes: list[bool] = []
+    for child in sorted(root.iterdir(), key=lambda path: path.name.casefold()):
+        if not child.is_dir():
+            continue
+        name = child.name
+        if not name.casefold().startswith("season "):
+            continue
+        digits = name[7:].strip()
+        if digits.isdigit():
+            votes.append(len(digits) > 1)
+    if not votes:
+        return True
+    padded = sum(votes)
+    if padded * 2 != len(votes):
+        return padded * 2 > len(votes)
+    return votes[0]
+
+
 def _season_folder_name(root: Path, season: int) -> str:
-    return f"Season {season:02d}"
+    if _season_folder_padded(root):
+        return f"Season {season:02d}"
+    return f"Season {season}"
 
 
 def _extra_relative(rel: Path, target_root: Path) -> Path:
