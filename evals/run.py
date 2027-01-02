@@ -27,7 +27,16 @@ from typing import Any
 
 EVALS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = EVALS_DIR.parent
-KNOWN_KINDS = {"valid", "count", "placed", "excluded", "flagged", "season_only"}
+KNOWN_KINDS = {
+    "valid",
+    "count",
+    "placed",
+    "excluded",
+    "flagged",
+    "season_only",
+    "contains",
+    "absent",
+}
 REQUIRED_KEYS = {"id", "prompt", "expected_output", "files", "assertions"}
 
 
@@ -81,7 +90,7 @@ def grade_iteration(iteration_dir: Path) -> int:
     for spec in data["evals"]:
         eid = spec["id"]
         run_dir = iteration_dir / f"eval-{eid.split('-')[0]}" / "with_skill"
-        map_path = run_dir / "episode-map.json"
+        map_path = run_dir / str(spec.get("artifact", "episode-map.json"))
         if not map_path.is_file():
             summary["evals"][eid] = {"status": "missing", "detail": str(run_dir)}
             summary["all_passed"] = False

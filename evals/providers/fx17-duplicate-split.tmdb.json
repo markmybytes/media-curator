@@ -1,0 +1,409 @@
+{
+  "show": {
+    "id": 900017,
+    "name": "Dr. STONE",
+    "first_air_date": "2019-07-05",
+    "original_language": "ja"
+  },
+  "seasons": [
+    {
+      "season_number": 4,
+      "episodes": [
+        {
+          "episode_number": 1,
+          "name": "Stone Chronicle 01",
+          "air_date": "2026-01-02"
+        },
+        {
+          "episode_number": 2,
+          "name": "Stone Chronicle 02",
+          "air_date": "2026-01-03"
+        },
+        {
+          "episode_number": 3,
+          "name": "Stone Chronicle 03",
+          "air_date": "2026-01-04"
+        },
+        {
+          "episode_number": 4,
+          "name": "Stone Chronicle 04",
+          "air_date": "2026-01-05"
+        },
+        {
+          "episode_number": 5,
+          "name": "Stone Chronicle 05",
+          "air_date": "2026-01-06"
+        },
+        {
+          "episode_number": 6,
+          "name": "Stone Chronicle 06",
+          "air_date": "2026-01-07"
+        },
+        {
+          "episode_number": 7,
+          "name": "Stone Chronicle 07",
+          "air_date": "2026-01-08"
+        },
+        {
+          "episode_number": 8,
+          "name": "Stone Chronicle 08",
+          "air_date": "2026-01-09"
+        },
+        {
+          "episode_number": 9,
+          "name": "Stone Chronicle 09",
+          "air_date": "2026-01-10"
+        },
+        {
+          "episode_number": 10,
+          "name": "Stone Chronicle 10",
+          "air_date": "2026-01-11"
+        },
+        {
+          "episode_number": 11,
+          "name": "Stone Chronicle 11",
+          "air_date": "2026-01-12"
+        },
+        {
+          "episode_number": 12,
+          "name": "Stone Chronicle 12",
+          "air_date": "2026-01-13"
+        },
+        {
+          "episode_number": 13,
+          "name": "Stone Chronicle 13",
+          "air_date": "2026-01-14"
+        },
+        {
+          "episode_number": 14,
+          "name": "Stone Chronicle 14",
+          "air_date": "2026-01-15"
+        },
+        {
+          "episode_number": 15,
+          "name": "Stone Chronicle 15",
+          "air_date": "2026-01-16"
+        },
+        {
+          "episode_number": 16,
+          "name": "Stone Chronicle 16",
+          "air_date": "2026-01-17"
+        },
+        {
+          "episode_number": 17,
+          "name": "Stone Chronicle 17",
+          "air_date": "2026-01-18"
+        },
+        {
+          "episode_number": 18,
+          "name": "Stone Chronicle 18",
+          "air_date": "2026-01-19"
+        },
+        {
+          "episode_number": 19,
+          "name": "Stone Chronicle 19",
+          "air_date": "2026-01-20"
+        },
+        {
+          "episode_number": 20,
+          "name": "Stone Chronicle 20",
+          "air_date": "2026-01-21"
+        },
+        {
+          "episode_number": 21,
+          "name": "Stone Chronicle 21",
+          "air_date": "2026-01-22"
+        },
+        {
+          "episode_number": 22,
+          "name": "Stone Chronicle 22",
+          "air_date": "2026-01-23"
+        },
+        {
+          "episode_number": 23,
+          "name": "Stone Chronicle 23",
+          "air_date": "2026-01-24"
+        },
+        {
+          "episode_number": 24,
+          "name": "Stone Chronicle 24",
+          "air_date": "2026-01-25"
+        },
+        {
+          "episode_number": 25,
+          "name": "Stone Chronicle 25",
+          "air_date": "2026-01-26"
+        },
+        {
+          "episode_number": 26,
+          "name": "Stone Chronicle 26",
+          "air_date": "2026-01-27"
+        },
+        {
+          "episode_number": 27,
+          "name": "Stone Chronicle 27",
+          "air_date": "2026-01-28"
+        },
+        {
+          "episode_number": 28,
+          "name": "Stone Chronicle 28",
+          "air_date": "2026-01-01"
+        },
+        {
+          "episode_number": 29,
+          "name": "Stone Chronicle 29",
+          "air_date": "2026-01-02"
+        },
+        {
+          "episode_number": 30,
+          "name": "Stone Chronicle 30",
+          "air_date": "2026-01-03"
+        },
+        {
+          "episode_number": 31,
+          "name": "Stone Chronicle 31",
+          "air_date": "2026-01-04"
+        },
+        {
+          "episode_number": 32,
+          "name": "Stone Chronicle 32",
+          "air_date": "2026-01-05"
+        },
+        {
+          "episode_number": 33,
+          "name": "Stone Chronicle 33",
+          "air_date": "2026-01-06"
+        },
+        {
+          "episode_number": 34,
+          "name": "Stone Chronicle 34",
+          "air_date": "2026-01-07"
+        },
+        {
+          "episode_number": 35,
+          "name": "Stone Chronicle 35",
+          "air_date": "2026-01-08"
+        },
+        {
+          "episode_number": 36,
+          "name": "Stone Chronicle 36",
+          "air_date": "2026-01-09"
+        },
+        {
+          "episode_number": 37,
+          "name": "Stone Chronicle 37",
+          "air_date": "2026-01-10"
+        }
+      ]
+    }
+  ],
+  "qbittorrent": {
+    "torrents": [
+      {
+        "hash": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+        "name": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]",
+        "files": [
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E01 (1080p).mkv",
+            "size": 1412000137,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E02 (1080p).mkv",
+            "size": 1412000274,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E03 (1080p).mkv",
+            "size": 1412000411,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E04 (1080p).mkv",
+            "size": 1412000548,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E05 (1080p).mkv",
+            "size": 1412000685,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E06 (1080p).mkv",
+            "size": 1412000822,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E07 (1080p).mkv",
+            "size": 1412000959,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E08 (1080p).mkv",
+            "size": 1412001096,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E09 (1080p).mkv",
+            "size": 1412001233,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E10 (1080p).mkv",
+            "size": 1412001370,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E11 (1080p).mkv",
+            "size": 1412001507,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E12 (1080p).mkv",
+            "size": 1412001644,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E13 (1080p).mkv",
+            "size": 1412001781,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E14 (1080p).mkv",
+            "size": 1412001918,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E15 (1080p).mkv",
+            "size": 1412002055,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E16 (1080p).mkv",
+            "size": 1412002192,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E17 (1080p).mkv",
+            "size": 1412002329,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E18 (1080p).mkv",
+            "size": 1412002466,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E19 (1080p).mkv",
+            "size": 1412002603,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E20 (1080p).mkv",
+            "size": 1412002740,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E21 (1080p).mkv",
+            "size": 1412002877,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E22 (1080p).mkv",
+            "size": 1412003014,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E23 (1080p).mkv",
+            "size": 1412003151,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (01-24) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E24 (1080p).mkv",
+            "size": 1412003288,
+            "priority": 1
+          }
+        ],
+        "summary": {
+          "selected": 24,
+          "total": 24
+        }
+      },
+      {
+        "hash": "b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1",
+        "name": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]",
+        "files": [
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E25 (1080p).mkv",
+            "size": 1395003425,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E26 (1080p).mkv",
+            "size": 1395003562,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E27 (1080p).mkv",
+            "size": 1395003699,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E28 (1080p).mkv",
+            "size": 1395003836,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E29 (1080p).mkv",
+            "size": 1395003973,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E30 (1080p).mkv",
+            "size": 1395004110,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E31 (1080p).mkv",
+            "size": 1395004247,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E32 (1080p).mkv",
+            "size": 1395004384,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E33 (1080p).mkv",
+            "size": 1395004521,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E34 (1080p).mkv",
+            "size": 1395004658,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E35 (1080p).mkv",
+            "size": 1395004795,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E36 (1080p).mkv",
+            "size": 1395004932,
+            "priority": 1
+          },
+          {
+            "path": "[SubsPlease] Dr. STONE S04 (25-37) (1080p) [Batch]/[SubsPlease] Dr. STONE S04E37 (1080p).mkv",
+            "size": 1395005069,
+            "priority": 1
+          }
+        ],
+        "summary": {
+          "selected": 13,
+          "total": 13
+        }
+      }
+    ]
+  }
+}
