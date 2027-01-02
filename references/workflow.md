@@ -155,6 +155,7 @@ Every deploy requires user approval. The dry-run JSON is the plan. Whole-series 
 - Movies and series share one model: organize builds the candidate outside the library (`<organize_output_root>/<series dir>` or `<movie_output_root>/<movie folder>`), and deploy new promotes it.
 - `destination_root` is the final library path and must not exist.
 - For series, the candidate folder is the safe series title. Year/TMDB suffixes belong to the scraper (tinyMediaManager), not this CLI. The movie folder name is the agent's proposal. The user approves the destination in the deploy dry-run.
+- EXTRA rides with the whole candidate tree.
 
 ### Deploy replace
 
@@ -165,15 +166,17 @@ Season scope:
 - Destination season folder **exists** → backup + swap: rename the target season folder to `.backup-YYYYMMDD-HHMMSS`, then rename the candidate season folder into its place.
 - Destination season folder **missing** → **pure add**, no backup. Promote the candidate season folder into `target_root/Season {n:02d}` (zero-padded). Dry-run reports `backup = null` plus "pure add, no backup".
 - Inheritance (season scope): copy missing episode NFOs and artwork from the target into the candidate before the swap. Match them by the same relative path inside the swapped season. The CLI does **not** perform show-level inheritance (`tvshow.nfo` and root artwork). The target show root is never touched.
+- EXTRA (season scope): after the season move, the CLI carries `candidate_root/EXTRA/**` into `<target show>/EXTRA/`, preserves relative paths, skips existing destinations (no overwrite), and reports `extras` and `extras_skipped`.
 - Roll back a failed promotion to the target when possible.
 
-Series scope (explicit approval required, whole-show swap): the candidate replaces the entire show folder. Backup + swap as above. All missing-file rules apply across the whole show tree.
+Series scope (explicit approval required, whole-show swap): the candidate replaces the entire show folder. Backup + swap as above. EXTRA rides with the whole candidate tree. All missing-file rules apply across the whole show tree.
 
 `--delete` deletes nothing. It permits a replacement when the candidate lacks files the target has. The CLI moves those target-unique files into the backup and never deletes them. Backups are never deleted automatically. Without `--delete`, the CLI refuses a candidate that lacks target files before any write. Lossy replacement is a Manual judgement (analysis.md matrix group 5): present the diff evidence and ask the user. Report-only, no Notion write.
 
 ### Deploy merge
 
 - Season scope only. Use `deploy merge` for the second or later torrent of one row (split season). It compares the candidate season folder with the existing library season folder and moves only the files the destination lacks. Same-size duplicates skip. A different-size file at the same relative path is a collision that stops the run before any write. It never deletes or overwrites a file and keeps no backup. A re-run is idempotent. A missing destination season folder refuses the command and says to use `deploy replace` for a pure add.
+- EXTRA: after the season merge, the CLI carries `candidate_root/EXTRA/**` into `<target show>/EXTRA/`, preserves relative paths, skips existing destinations (no overwrite), and reports `extras` and `extras_skipped`. The dry-run plans these moves.
 - The deploy gates are identical: `verify_status == "passed"` and user approval. A successful merge advances stage to `done`, then `task sync` writes `Done`. The dry-run reports counts `{move, skip_same_size, collision}`, the collision paths, and the note `no backup; nothing deleted or overwritten`.
 
 ### Recovery and inspection

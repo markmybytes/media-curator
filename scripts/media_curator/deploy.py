@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from media_curator import job as job_state
-from media_curator.organize import existing_ancestor, is_artwork
+from media_curator.organize import EXTRA_DIR, existing_ancestor, is_artwork
 
 PURE_ADD_NOTE = "pure add, no backup"
 MERGE_NOTE = "no backup; nothing deleted or overwritten"
@@ -40,6 +40,8 @@ class ReplaceResult:
     errors: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     stays_in_place: list[Path] = field(default_factory=list)
+    extras: list[tuple[Path, Path]] = field(default_factory=list)
+    extras_skipped: list[Path] = field(default_factory=list)
 
 
 @dataclass(slots=True)
@@ -52,6 +54,38 @@ class MergeResult:
     collisions: list[Path] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    extras: list[tuple[Path, Path]] = field(default_factory=list)
+    extras_skipped: list[Path] = field(default_factory=list)
+
+
+def _carry_extras(
+    candidate_root: Path, target_root: Path, *, dry_run: bool
+) -> tuple[list[tuple[Path, Path]], list[Path], list[str]]:
+    source = candidate_root / EXTRA_DIR
+    if not source.is_dir():
+        return [], [], []
+    destination_root = target_root / EXTRA_DIR
+    moved: list[tuple[Path, Path]] = []
+    skipped: list[Path] = []
+    errors: list[str] = []
+    for src in sorted(source.rglob("*")):
+        if not src.is_file():
+            continue
+        dst = destination_root / src.relative_to(source)
+        if dst.exists():
+            skipped.append(dst)
+            continue
+        if dry_run:
+            moved.append((src, dst))
+            continue
+        try:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(src), str(dst))
+        except OSError as exc:
+            errors.append(f"EXTRA move failed: {src} -> {dst}: {exc}")
+            continue
+        moved.append((src, dst))
+    return moved, skipped, errors
 
 
 def _require_dir(path: Path, label: str) -> None:
@@ -206,6 +240,10 @@ def replace_candidate(
     if dry_run:
         if scope == "season":
             _collect_stays_in_place(candidate_root, source, result)
+            result.extras, result.extras_skipped, extra_errors = _carry_extras(
+                candidate_root, target_root, dry_run=True
+            )
+            result.errors.extend(extra_errors)
         if pure_add:
             return result
         result.backup = _backup_path(destination)
@@ -216,6 +254,12 @@ def replace_candidate(
             source.rename(destination)
         except OSError as e:
             result.errors.append(f"Promote rename failed: {source} -> {destination}: {e}")
+            return result
+        if scope == "season":
+            result.extras, result.extras_skipped, extra_errors = _carry_extras(
+                candidate_root, target_root, dry_run=False
+            )
+            result.errors.extend(extra_errors)
         return result
 
     backup = _backup_path(destination)
@@ -238,6 +282,12 @@ def replace_candidate(
             result.errors.append(f"Rollback failed: {backup} -> {destination}: {rollback_error}")
         else:
             result.backup = None
+    else:
+        if scope == "season":
+            result.extras, result.extras_skipped, extra_errors = _carry_extras(
+                candidate_root, target_root, dry_run=False
+            )
+            result.errors.extend(extra_errors)
 
     return result
 
@@ -318,6 +368,10 @@ def merge_candidate(
         return result
 
     if dry_run:
+        result.extras, result.extras_skipped, extra_errors = _carry_extras(
+            candidate_root, target_root, dry_run=True
+        )
+        result.errors.extend(extra_errors)
         return result
 
     for src, dst in result.moves:
@@ -326,6 +380,10 @@ def merge_candidate(
             shutil.move(str(src), str(dst))
         except OSError as exc:
             result.errors.append(f"Merge move failed: {src} -> {dst}: {exc}")
+    result.extras, result.extras_skipped, extra_errors = _carry_extras(
+        candidate_root, target_root, dry_run=False
+    )
+    result.errors.extend(extra_errors)
     return result
 
 

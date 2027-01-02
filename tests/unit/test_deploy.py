@@ -83,11 +83,52 @@ def test_replace_season_pure_add_has_no_backup(tmp_path: Path) -> None:
     (candidate / "Season 03").mkdir(parents=True)
     (candidate / "Season 03" / "Show - 03.mkv").write_bytes(b"new")
 
+    (candidate / "EXTRA").mkdir()
+    (candidate / "EXTRA" / "menu.mkv").write_bytes(b"menu")
+
     result = replace_candidate(candidate, show, scope="season", season=3)
 
     assert result.notes == [PURE_ADD_NOTE]
     assert result.backup is None
     assert (show / "Season 03" / "Show - 03.mkv").read_bytes() == b"new"
+    assert (show / "EXTRA" / "menu.mkv").read_bytes() == b"menu"
+
+
+def test_replace_season_carries_extras_and_skips_existing(tmp_path: Path) -> None:
+    show = tmp_path / "library" / "Show"
+    season = show / "Season 02"
+    season.mkdir(parents=True)
+    (season / "Show - 02.mkv").write_bytes(b"old")
+    target_extra = show / "EXTRA" / "sub" / "existing.txt"
+    target_extra.parent.mkdir(parents=True)
+    target_extra.write_bytes(b"keep")
+    candidate = tmp_path / "candidate"
+    (candidate / "Season 02").mkdir(parents=True)
+    (candidate / "Season 02" / "Show - 02.mkv").write_bytes(b"new")
+    carried_src = candidate / "EXTRA" / "sub" / "NCOP.mkv"
+    carried_src.parent.mkdir(parents=True)
+    carried_src.write_bytes(b"junk")
+    collision_src = candidate / "EXTRA" / "sub" / "existing.txt"
+    collision_src.write_bytes(b"replace-me")
+    carried_dst = show / "EXTRA" / "sub" / "NCOP.mkv"
+
+    dry = replace_candidate(candidate, show, scope="season", season=2, dry_run=True)
+
+    assert dry.errors == []
+    assert dry.extras == [(carried_src, carried_dst)]
+    assert dry.extras_skipped == [target_extra]
+    assert carried_src.exists()
+    assert not carried_dst.exists()
+
+    result = replace_candidate(candidate, show, scope="season", season=2)
+
+    assert result.errors == []
+    assert result.extras == [(carried_src, carried_dst)]
+    assert result.extras_skipped == [target_extra]
+    assert carried_dst.read_bytes() == b"junk"
+    assert not carried_src.exists()
+    assert target_extra.read_bytes() == b"keep"
+    assert collision_src.read_bytes() == b"replace-me"
 
 
 def test_promote_candidate_and_existing_destination(tmp_path: Path) -> None:
@@ -147,6 +188,41 @@ def test_merge_candidate_apply_moves_missing_files(tmp_path: Path) -> None:
 
     assert result.errors == []
     assert (show / "Season 01" / "new.mkv").read_bytes() == b"new"
+
+
+def test_merge_carries_extras_skips_collisions_and_plans_dry_run(tmp_path: Path) -> None:
+    candidate = tmp_path / "candidate"
+    (candidate / "Season 01").mkdir(parents=True)
+    (candidate / "Season 01" / "new.mkv").write_bytes(b"new")
+    carried_src = candidate / "EXTRA" / "NCOP.mkv"
+    carried_src.parent.mkdir(parents=True)
+    carried_src.write_bytes(b"junk")
+    collision_src = candidate / "EXTRA" / "taken.txt"
+    collision_src.write_bytes(b"candidate")
+    show = tmp_path / "show"
+    (show / "Season 01").mkdir(parents=True)
+    taken = show / "EXTRA" / "taken.txt"
+    taken.parent.mkdir(parents=True)
+    taken.write_bytes(b"existing")
+    carried_dst = show / "EXTRA" / "NCOP.mkv"
+
+    dry = merge_candidate(candidate, show, 1, dry_run=True)
+
+    assert dry.errors == []
+    assert dry.extras == [(carried_src, carried_dst)]
+    assert dry.extras_skipped == [taken]
+    assert carried_src.exists()
+    assert not carried_dst.exists()
+
+    result = merge_candidate(candidate, show, 1)
+
+    assert result.errors == []
+    assert result.extras == [(carried_src, carried_dst)]
+    assert result.extras_skipped == [taken]
+    assert carried_dst.read_bytes() == b"junk"
+    assert not carried_src.exists()
+    assert taken.read_bytes() == b"existing"
+    assert collision_src.read_bytes() == b"candidate"
 
 
 def _job(**fields: Any) -> dict[str, Any]:

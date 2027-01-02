@@ -822,6 +822,8 @@ def _run_replace(args: argparse.Namespace) -> int:
         "missing_files": output.path_list(result.missing_files),
         "notes": result.notes,
         "stays_in_place": output.path_list(result.stays_in_place),
+        "extras": _pairs(result.extras),
+        "extras_skipped": output.path_list(result.extras_skipped),
     }
     pure_add = args.scope == "season" and PURE_ADD_NOTE in result.notes
     task = "deploy_replace_pure_add" if pure_add else "deploy_replace"
@@ -847,6 +849,8 @@ def _run_merge(args: argparse.Namespace) -> int:
         "skipped_same_size": output.path_list(result.skipped),
         "collision_paths": output.path_list(result.collisions[:MERGE_COLLISION_PREVIEW]),
         "notes": result.notes,
+        "extras": _pairs(result.extras),
+        "extras_skipped": output.path_list(result.extras_skipped),
     }
     return _finish_deploy(
         args,
@@ -1192,7 +1196,7 @@ task|Curation task steps
 +"job!~job file to update" "dry~plan only, move nothing"
     replace|Replace an existing show or season; Output:
 +{inherited[], backup, destination, missing_files[], notes[], stays_in_place[],
-+errors[]}|_run_replace|
++extras[], extras_skipped[], errors[]}|_run_replace|
 +"--candidate-root:path!~candidate root" "--target-root:path!~existing library show folder"
 +"--scope:enum(series,season)!~replacement scope"
 +"--season:int~season number for season scope"
@@ -1200,7 +1204,7 @@ task|Curation task steps
 +"job!~job file to update" "dry~plan only, move nothing"
     merge|Merge missing season files into an existing show; Output:
 +{destination, counts{move,skip_same_size,collision}, moves[], skipped_same_size[],
-+collision_paths[], notes[], errors[]}|_run_merge|
++collision_paths[], notes[], extras[], extras_skipped[], errors[]}|_run_merge|
 +"--candidate-root:path!~candidate root" "--target-root:path!~existing library show folder"
 +"--season:int!~season number to merge" "job!~job file to update"
 +"dry~plan only, move nothing"

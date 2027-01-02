@@ -16,6 +16,8 @@
   "stays_in_place": [
     "<PATH>/candidate/Season 01"
   ],
+  "extras": [],
+  "extras_skipped": [],
   "errors": [],
   "job": "<PATH>/job.json"
 }
