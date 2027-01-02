@@ -95,7 +95,9 @@ Collect only missing values:
    straight to Stage 3 with that evidence. Then `task bind` → `task sync` → `task stage` (skip when the
    user already moved the files) → `inventory`. Build `episode-map.json`
    per `references/formats.md` (§Episode map) and `references/analysis.md`
-   (§1.5 ladder). High-confidence items pass silently. Every episode
+   (§1.5 ladder). Episode-map `season` and `episode` values follow TMDB as
+   given. The wiki episode list defines the Notion `Season` value
+   (`references/analysis.md` §1.1 evidence triangle). High-confidence items pass silently. Every episode
    number needs evidence. An offset with no TMDB listing stays unmapped.
    Files of a different show never enter the map. Map junk videos (NCOP,
    NCED, menu, IV, sample) with `"extra": true`. They land in `EXTRA/`.

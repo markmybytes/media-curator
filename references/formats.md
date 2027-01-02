@@ -123,7 +123,7 @@ Agent-side sidecar `mapping-notes.json` placed beside `episode-map.json`. The CL
 ```
 
 - `items[]`: per-item evidence — source URL, title, release date, sequence, and confidence.
-- `approvals`: user approval flags: `season_00` (Season 00), `absolute_conversion` (absolute conversions), `scheme_choice` (single-season collapse or ruler choice), `merged_episodes` (merged episodes), `cross_show` (cross-show material), `competing_versions` (competing versions), and `low_confidence` (low-confidence mappings). List the approved file paths per flag. An empty list means no approval requested for that category.
+- `approvals`: user approval flags: `season_00` (Season 00), `absolute_conversion` (absolute conversions), `scheme_choice` (single-season collapse or ruler choice), `merged_episodes` (merged episodes), `cross_show` (cross-show material), `competing_versions` (competing versions), and `low_confidence` (low-confidence mappings). List the approved file paths per flag. An empty list means no approval requested for that category. Use `scheme_choice` when you translated numbering. The map keeps TMDB numbers, the Notion row keeps the aired season, and `scheme_choice` lists the translated file paths.
 
 ## Media layout
 
