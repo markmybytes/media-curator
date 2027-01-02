@@ -1180,7 +1180,6 @@ task|Curation task steps
 +{placed[], skipped[], unpaired[], subtitle_collisions[], errors[]}|_run_subtitles_movie|
 +"staging_root:path~staging root holding subtitles"
 +"candidate_root:path?~candidate directory (series or movie folder), defaults from job"
-+"--folder-name~movie folder name, defaults from job"
 +"job!~job file to update" "dry~plan only, move nothing"
     resolve|Apply a subtitle rename plan under staging; Output:
 +{renamed[], planned, errors[]}|_run_subtitles_resolve|

@@ -565,8 +565,6 @@ def _build_task_subtitles_movie_dry_run(
             "movie",
             str(staging),
             str(movie),
-            "--folder-name",
-            "Movie (2026)",
             "--job",
             str(job),
             "--dry-run",
