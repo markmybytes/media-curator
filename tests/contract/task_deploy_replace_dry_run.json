@@ -5,6 +5,7 @@
       "destination": "<PATH>/candidate/Season 02/poster.jpg"
     }
   ],
+  "inherited_overwrites": [],
   "backup": "<PATH>/library/Show/Season 02.backup-<TS>",
   "destination": "<PATH>/library/Show/Season 02",
   "missing_files": [

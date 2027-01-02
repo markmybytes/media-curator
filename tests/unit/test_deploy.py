@@ -425,6 +425,135 @@ def test_merge_carries_extras_skips_collisions_and_plans_dry_run(tmp_path: Path)
     assert collision_src.read_bytes() == b"candidate"
 
 
+def _stub_nfo(title: str, season: int, episode: int) -> str:
+    return (
+        "<episodedetails>"
+        f"<title>{title}</title><episode>{episode}</episode><season>{season}</season>"
+        "</episodedetails>"
+    )
+
+
+def _rich_nfo(title: str, season: int, episode: int, plot: str) -> str:
+    return (
+        "<episodedetails>"
+        f"<title>{title}</title><season>{season}</season><episode>{episode}</episode>"
+        f"<plot>{plot}</plot>"
+        "</episodedetails>"
+    )
+
+
+def test_replace_season_inherits_rich_target_nfo_over_candidate_stub(tmp_path: Path) -> None:
+    show = tmp_path / "library" / "Show"
+    season = show / "Season 01"
+    season.mkdir(parents=True)
+    (season / "Show - 01.mkv").write_bytes(b"old")
+    target_nfo = season / "Show - 01.nfo"
+    target_nfo.write_text(_rich_nfo("TMM Title", 1, 1, "rich target plot"), encoding="utf-8")
+    candidate = tmp_path / "candidate"
+    (candidate / "Season 01").mkdir(parents=True)
+    (candidate / "Season 01" / "Show - 01.mkv").write_bytes(b"new")
+    candidate_nfo = candidate / "Season 01" / "Show - 01.nfo"
+    candidate_nfo.write_text(_stub_nfo("Stub Title", 1, 1), encoding="utf-8")
+
+    dry = replace_candidate(candidate, show, scope="season", season=1, dry_run=True)
+
+    assert dry.errors == []
+    assert dry.inherited_overwrites == [(target_nfo, candidate_nfo)]
+    assert "Stub Title" in candidate_nfo.read_text(encoding="utf-8")
+
+    result = replace_candidate(candidate, show, scope="season", season=1)
+
+    assert result.errors == []
+    assert result.inherited_overwrites == [(target_nfo, candidate_nfo)]
+    final = (show / "Season 01" / "Show - 01.nfo").read_text(encoding="utf-8")
+    assert "rich target plot" in final
+
+
+def test_replace_season_both_stub_keeps_candidate_nfo(tmp_path: Path) -> None:
+    show = tmp_path / "library" / "Show"
+    season = show / "Season 01"
+    season.mkdir(parents=True)
+    (season / "Show - 01.mkv").write_bytes(b"old")
+    (season / "Show - 01.nfo").write_text(_stub_nfo("Old", 1, 1), encoding="utf-8")
+    candidate = tmp_path / "candidate"
+    (candidate / "Season 01").mkdir(parents=True)
+    (candidate / "Season 01" / "Show - 01.mkv").write_bytes(b"new")
+    (candidate / "Season 01" / "Show - 01.nfo").write_text(_stub_nfo("New", 1, 1), encoding="utf-8")
+
+    result = replace_candidate(candidate, show, scope="season", season=1)
+
+    assert result.errors == []
+    assert result.inherited_overwrites == []
+    final = (show / "Season 01" / "Show - 01.nfo").read_text(encoding="utf-8")
+    assert "New" in final
+
+
+def test_replace_season_candidate_rich_kept_over_target_stub(tmp_path: Path) -> None:
+    show = tmp_path / "library" / "Show"
+    season = show / "Season 01"
+    season.mkdir(parents=True)
+    (season / "Show - 01.mkv").write_bytes(b"old")
+    (season / "Show - 01.nfo").write_text(_stub_nfo("Target Stub", 1, 1), encoding="utf-8")
+    candidate = tmp_path / "candidate"
+    (candidate / "Season 01").mkdir(parents=True)
+    (candidate / "Season 01" / "Show - 01.mkv").write_bytes(b"new")
+    (candidate / "Season 01" / "Show - 01.nfo").write_text(
+        _rich_nfo("Candidate Rich", 1, 1, "candidate plot"), encoding="utf-8"
+    )
+
+    result = replace_candidate(candidate, show, scope="season", season=1)
+
+    assert result.errors == []
+    assert result.inherited_overwrites == []
+    final = (show / "Season 01" / "Show - 01.nfo").read_text(encoding="utf-8")
+    assert "candidate plot" in final
+
+
+def test_merge_skips_candidate_nfo_when_episode_exists_at_destination(tmp_path: Path) -> None:
+    candidate = tmp_path / "candidate"
+    (candidate / "Season 01").mkdir(parents=True)
+    (candidate / "Season 01" / "Show - 01.mkv").write_bytes(b"video")
+    candidate_nfo = candidate / "Season 01" / "Show - 01.nfo"
+    candidate_nfo.write_text(_stub_nfo("Candidate", 1, 1), encoding="utf-8")
+    show = tmp_path / "show"
+    destination = show / "Season 01"
+    destination.mkdir(parents=True)
+    target_nfo = destination / "Show - 01 (TMM).nfo"
+    target_nfo.write_text(_rich_nfo("Library", 1, 1, "library plot"), encoding="utf-8")
+
+    result = merge_candidate(candidate, show, 1)
+
+    assert result.errors == []
+    assert result.skipped == [target_nfo]
+    assert result.collisions == []
+    assert candidate_nfo.is_file()
+    assert "library plot" in target_nfo.read_text(encoding="utf-8")
+    assert not (destination / "Show - 01.nfo").exists()
+    assert (destination / "Show - 01.mkv").is_file()
+
+
+def test_replace_nfo_parse_failure_is_tolerated_and_noted(tmp_path: Path) -> None:
+    show = tmp_path / "library" / "Show"
+    season = show / "Season 01"
+    season.mkdir(parents=True)
+    (season / "Show - 01.mkv").write_bytes(b"old")
+    (season / "Show - 01.nfo").write_text("<episodedetails><title>Broken", encoding="utf-8")
+    candidate = tmp_path / "candidate"
+    (candidate / "Season 01").mkdir(parents=True)
+    (candidate / "Season 01" / "Show - 01.mkv").write_bytes(b"new")
+    (candidate / "Season 01" / "Show - 01.nfo").write_text(
+        _stub_nfo("Candidate", 1, 1), encoding="utf-8"
+    )
+
+    result = replace_candidate(candidate, show, scope="season", season=1)
+
+    assert result.errors == []
+    assert result.inherited_overwrites == []
+    assert any("Unparseable NFO ignored" in note for note in result.notes)
+    final = (show / "Season 01" / "Show - 01.nfo").read_text(encoding="utf-8")
+    assert "Candidate" in final
+
+
 def _job(**fields: Any) -> dict[str, Any]:
     data: dict[str, Any] = {"stage": "verify", "verify_status": "passed"}
     data.update(fields)

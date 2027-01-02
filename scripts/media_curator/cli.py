@@ -818,6 +818,7 @@ def _run_replace(args: argparse.Namespace) -> int:
     )
     payload = {
         "inherited": _pairs(result.inherited),
+        "inherited_overwrites": _pairs(result.inherited_overwrites),
         "backup": str(result.backup) if result.backup is not None else None,
         "destination": str(result.destination),
         "missing_files": output.path_list(result.missing_files),

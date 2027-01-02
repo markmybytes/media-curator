@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
@@ -16,6 +17,7 @@ from media_curator.organize import EXTRA_DIR, existing_ancestor, is_artwork
 PURE_ADD_NOTE = "pure add, no backup"
 MERGE_NOTE = "no backup; nothing deleted or overwritten"
 MERGE_COLLISION_PREVIEW = 5
+_STUB_NFO_TAGS = frozenset({"title", "season", "episode", "episodenumberend", "uniqueid"})
 
 
 class DeployState(StrEnum):
@@ -35,6 +37,7 @@ class ReplaceResult:
 
     destination: Path
     inherited: list[tuple[Path, Path]] = field(default_factory=list)
+    inherited_overwrites: list[tuple[Path, Path]] = field(default_factory=list)
     backup: Path | None = None
     missing_files: list[Path] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
@@ -205,6 +208,27 @@ def _is_inheritable(rel: Path) -> bool:
     return is_artwork(rel) or rel.name.lower().endswith(".nfo")
 
 
+def _parse_episode_nfo(path: Path) -> tuple[tuple[int, int, bool] | None, bool]:
+    """Return ((season, episode, rich), malformed) from an episode NFO's content."""
+    try:
+        root = ET.parse(path).getroot()
+    except OSError, ET.ParseError:
+        return None, True
+    if root.tag.lower() != "episodedetails":
+        return None, False
+    season_text = root.findtext("season")
+    episode_text = root.findtext("episode")
+    if season_text is None or episode_text is None:
+        return None, True
+    try:
+        season = int(season_text.strip())
+        episode = int(episode_text.strip())
+    except ValueError:
+        return None, True
+    rich = any(child.tag.lower() not in _STUB_NFO_TAGS for child in root)
+    return (season, episode, rich), False
+
+
 def _inherit(
     src_root: Path,
     dst_root: Path,
@@ -212,9 +236,18 @@ def _inherit(
     *,
     dry_run: bool,
 ) -> None:
+    target_rich: dict[tuple[int, int], Path] = {}
     for src in sorted(src_root.rglob("*")):
         rel = src.relative_to(src_root)
-        if not src.is_file() or not _is_inheritable(rel):
+        if not src.is_file():
+            continue
+        if rel.name.lower().endswith(".nfo"):
+            details, malformed = _parse_episode_nfo(src)
+            if malformed:
+                result.notes.append(f"Unparseable NFO ignored: {src}")
+            elif details is not None and details[2]:
+                target_rich[(details[0], details[1])] = src
+        if not _is_inheritable(rel):
             continue
         dst = dst_root / rel
         if dst.exists():
@@ -228,6 +261,27 @@ def _inherit(
         except OSError as e:
             result.inherited.pop()
             result.errors.append(f"Inherit failed: {src} -> {dst}: {e}")
+
+    for dst in sorted(dst_root.rglob("*")):
+        if not dst.is_file() or dst.suffix.lower() != ".nfo":
+            continue
+        details, malformed = _parse_episode_nfo(dst)
+        if malformed:
+            result.notes.append(f"Unparseable NFO ignored: {dst}")
+            continue
+        if details is None or details[2]:
+            continue
+        target = target_rich.get((details[0], details[1]))
+        if target is None:
+            continue
+        result.inherited_overwrites.append((target, dst))
+        if dry_run:
+            continue
+        try:
+            shutil.copy2(target, dst)
+        except OSError as e:
+            result.inherited_overwrites.pop()
+            result.errors.append(f"Inherit overwrite failed: {target} -> {dst}: {e}")
 
 
 def _blocking_missing(source: Path, destination: Path) -> list[Path]:
@@ -493,11 +547,27 @@ def merge_candidate(
 
     result = MergeResult(destination=destination)
     result.notes.append(MERGE_NOTE)
+    destination_nfo_keys: dict[tuple[int, int], Path] = {}
+    for path in sorted(destination.rglob("*.nfo")):
+        if not path.is_file():
+            continue
+        details, malformed = _parse_episode_nfo(path)
+        if malformed:
+            result.notes.append(f"Unparseable NFO ignored: {path}")
+        elif details is not None:
+            destination_nfo_keys[(details[0], details[1])] = path
     for src in sorted(source.rglob("*")):
         if not src.is_file():
             continue
         rel = src.relative_to(source)
         dst = destination / rel
+        if rel.name.lower().endswith(".nfo"):
+            details, malformed = _parse_episode_nfo(src)
+            if malformed:
+                result.notes.append(f"Unparseable NFO ignored: {src}")
+            elif details is not None and (details[0], details[1]) in destination_nfo_keys:
+                result.skipped.append(destination_nfo_keys[(details[0], details[1])])
+                continue
         if not dst.exists():
             result.moves.append((src, dst))
         elif dst.stat().st_size == src.stat().st_size:
