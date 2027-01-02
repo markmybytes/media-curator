@@ -1,0 +1,333 @@
+{
+  "show": {
+    "id": 900018,
+    "name": "超超超超超喜歡你的100個女朋友",
+    "first_air_date": "2023-10-08",
+    "original_language": "ja"
+  },
+  "wiki_episode_list": {
+    "source": "Wikipedia episode list",
+    "seasons": [
+      {
+        "season": 1,
+        "episode_range": "1-12",
+        "release_year": 2023
+      },
+      {
+        "season": 2,
+        "episode_range": "13-24",
+        "release_year": 2025
+      }
+    ]
+  },
+  "notion_rows": [
+    {
+      "page_id": "1a2b3c4d-0001-4000-8000-000000000001",
+      "name": "超超超超超喜歡你的100個女朋友",
+      "season": 1,
+      "release_year": 2023
+    },
+    {
+      "page_id": "1a2b3c4d-0002-4000-8000-000000000002",
+      "name": "超超超超超喜歡你的100個女朋友",
+      "season": 2,
+      "release_year": 2025
+    }
+  ],
+  "seasons": [
+    {
+      "season_number": 1,
+      "episodes": [
+        {
+          "episode_number": 1,
+          "name": "Episode 01",
+          "air_date": "2023-01-01"
+        },
+        {
+          "episode_number": 2,
+          "name": "Episode 02",
+          "air_date": "2023-01-08"
+        },
+        {
+          "episode_number": 3,
+          "name": "Episode 03",
+          "air_date": "2023-01-15"
+        },
+        {
+          "episode_number": 4,
+          "name": "Episode 04",
+          "air_date": "2023-01-22"
+        },
+        {
+          "episode_number": 5,
+          "name": "Episode 05",
+          "air_date": "2023-02-01"
+        },
+        {
+          "episode_number": 6,
+          "name": "Episode 06",
+          "air_date": "2023-02-08"
+        },
+        {
+          "episode_number": 7,
+          "name": "Episode 07",
+          "air_date": "2023-02-15"
+        },
+        {
+          "episode_number": 8,
+          "name": "Episode 08",
+          "air_date": "2023-02-22"
+        },
+        {
+          "episode_number": 9,
+          "name": "Episode 09",
+          "air_date": "2023-03-01"
+        },
+        {
+          "episode_number": 10,
+          "name": "Episode 10",
+          "air_date": "2023-03-08"
+        },
+        {
+          "episode_number": 11,
+          "name": "Episode 11",
+          "air_date": "2023-03-15"
+        },
+        {
+          "episode_number": 12,
+          "name": "Episode 12",
+          "air_date": "2023-03-22"
+        }
+      ]
+    },
+    {
+      "season_number": 2,
+      "episodes": [
+        {
+          "episode_number": 13,
+          "name": "Episode 13",
+          "air_date": "2025-01-01"
+        },
+        {
+          "episode_number": 14,
+          "name": "Episode 14",
+          "air_date": "2025-01-08"
+        },
+        {
+          "episode_number": 15,
+          "name": "Episode 15",
+          "air_date": "2025-01-15"
+        },
+        {
+          "episode_number": 16,
+          "name": "Episode 16",
+          "air_date": "2025-01-22"
+        },
+        {
+          "episode_number": 17,
+          "name": "Episode 17",
+          "air_date": "2025-02-01"
+        },
+        {
+          "episode_number": 18,
+          "name": "Episode 18",
+          "air_date": "2025-02-08"
+        },
+        {
+          "episode_number": 19,
+          "name": "Episode 19",
+          "air_date": "2025-02-15"
+        },
+        {
+          "episode_number": 20,
+          "name": "Episode 20",
+          "air_date": "2025-02-22"
+        },
+        {
+          "episode_number": 21,
+          "name": "Episode 21",
+          "air_date": "2025-03-01"
+        },
+        {
+          "episode_number": 22,
+          "name": "Episode 22",
+          "air_date": "2025-03-08"
+        },
+        {
+          "episode_number": 23,
+          "name": "Episode 23",
+          "air_date": "2025-03-15"
+        },
+        {
+          "episode_number": 24,
+          "name": "Episode 24",
+          "air_date": "2025-03-22"
+        }
+      ]
+    }
+  ],
+  "qbittorrent": {
+    "torrents": [
+      {
+        "hash": "72c30c91a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+        "name": "[BDrip] Hyakkano S01 [343-Labs]",
+        "files": [
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs]/[343-Labs] Hyakkano S01E01 [BDrip 1080p].mkv",
+            "size": 1200000000,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs]/[343-Labs] Hyakkano S01E02 [BDrip 1080p].mkv",
+            "size": 1200000137,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs]/[343-Labs] Hyakkano S01E03 [BDrip 1080p].mkv",
+            "size": 1200000274,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs]/[343-Labs] Hyakkano S01E04 [BDrip 1080p].mkv",
+            "size": 1200000411,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs]/[343-Labs] Hyakkano S01E05 [BDrip 1080p].mkv",
+            "size": 1200000548,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs]/[343-Labs] Hyakkano S01E06 [BDrip 1080p].mkv",
+            "size": 1200000685,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs]/[343-Labs] Hyakkano S01E07 [BDrip 1080p].mkv",
+            "size": 1200000822,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs]/[343-Labs] Hyakkano S01E08 [BDrip 1080p].mkv",
+            "size": 1200000959,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs]/[343-Labs] Hyakkano S01E09 [BDrip 1080p].mkv",
+            "size": 1200001096,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs]/[343-Labs] Hyakkano S01E10 [BDrip 1080p].mkv",
+            "size": 1200001233,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs]/[343-Labs] Hyakkano S01E11 [BDrip 1080p].mkv",
+            "size": 1200001370,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs]/[343-Labs] Hyakkano S01E12 [BDrip 1080p].mkv",
+            "size": 1200001507,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs]/[343-Labs] Hyakkano S01 NCOP1 [BDrip 1080p].mkv",
+            "size": 1000000001,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs]/[343-Labs] Hyakkano S01 NCED1 [BDrip 1080p].mkv",
+            "size": 1000000002,
+            "priority": 1
+          }
+        ],
+        "summary": {
+          "selected": 14,
+          "total": 14
+        }
+      },
+      {
+        "hash": "9baaf2ebf1e2d3c4b5a69788796a5b4c3d2e1f0a",
+        "name": "[BDrip] Hyakkano S01 [343-Labs]",
+        "files": [
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs].1/[343-Labs] Hyakkano S01E13 [BDrip 1080p].mkv",
+            "size": 1180000000,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs].1/[343-Labs] Hyakkano S01E14 [BDrip 1080p].mkv",
+            "size": 1180000137,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs].1/[343-Labs] Hyakkano S01E15 [BDrip 1080p].mkv",
+            "size": 1180000274,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs].1/[343-Labs] Hyakkano S01E16 [BDrip 1080p].mkv",
+            "size": 1180000411,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs].1/[343-Labs] Hyakkano S01E17 [BDrip 1080p].mkv",
+            "size": 1180000548,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs].1/[343-Labs] Hyakkano S01E18 [BDrip 1080p].mkv",
+            "size": 1180000685,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs].1/[343-Labs] Hyakkano S01E19 [BDrip 1080p].mkv",
+            "size": 1180000822,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs].1/[343-Labs] Hyakkano S01E20 [BDrip 1080p].mkv",
+            "size": 1180000959,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs].1/[343-Labs] Hyakkano S01E21 [BDrip 1080p].mkv",
+            "size": 1180001096,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs].1/[343-Labs] Hyakkano S01E22 [BDrip 1080p].mkv",
+            "size": 1180001233,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs].1/[343-Labs] Hyakkano S01E23 [BDrip 1080p].mkv",
+            "size": 1180001370,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs].1/[343-Labs] Hyakkano S01E24 [BDrip 1080p].mkv",
+            "size": 1180001507,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs].1/[343-Labs] Hyakkano S01 NCOP1 [BDrip 1080p].mkv",
+            "size": 1000000001,
+            "priority": 1
+          },
+          {
+            "path": "[BDrip] Hyakkano S01 [343-Labs].1/[343-Labs] Hyakkano S01 NCED1 [BDrip 1080p].mkv",
+            "size": 1000000002,
+            "priority": 1
+          }
+        ],
+        "summary": {
+          "selected": 14,
+          "total": 14
+        }
+      }
+    ]
+  }
+}
