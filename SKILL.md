@@ -88,9 +88,11 @@ Collect only missing values:
    release rows, at most one question.
 2. **Process (autonomous chain).** Match `Name`＋`Season` against
    `qbittorrent list`. Single high-confidence matches auto-link. Zero or
-   multiple matches become Stage 3 items. A duplicate-suspicion candidate
-   never auto-binds: straight to Stage 3 with `qbittorrent files`
-   evidence. Then `task bind` → `task sync` → `task stage` (skip when the
+   multiple matches become Stage 3 items. The word "duplicate" requires
+   `qbittorrent files` evidence (video-file counts and sizes). Identical
+   normalized names are not duplicate evidence. Never label or bind on name
+   similarity alone. A duplicate-suspicion candidate never auto-binds:
+   straight to Stage 3 with that evidence. Then `task bind` → `task sync` → `task stage` (skip when the
    user already moved the files) → `inventory`. Build `episode-map.json`
    per `references/formats.md` (§Episode map) and `references/analysis.md`
    (§1.5 ladder). High-confidence items pass silently. Every episode

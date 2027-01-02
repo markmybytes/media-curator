@@ -267,6 +267,7 @@ M07/M11 are lossy replacement (candidate coverage short). M22 is ambiguous overl
 
 - Checks (all three layers must match before it counts as a duplicate): release tag/group, main video relative path set, and per-file byte size. Run inventory on both sides once.
   - Filename/tag differs → not duplicate → M02/M06. Set differs → different release → M02/M06/M07. Same set + extra extras → superset → M02/M06 approval. Same set + same sizes → duplicate. Same set + different sizes → not a duplicate. Same group with a repack/v2 token → M06. Otherwise competing versions → M22.
+- Two-torrent form: two torrents that share one normalized name are distinct releases unless their `qbittorrent files` video-file sets match. Two shapes occur. Split-season pack: episode 1-24 and episode 25-37 of one season, one Notion row. Multi-torrent row: one job per torrent with `--job-suffix`, then `deploy merge`. Continuous-numbering season split: episode 1-12 and episode 13-24, two different rows per the wiki aired seasons. Match each torrent to its own row. Never report a season-token "no match" when the show's row set covers other seasons. Check the file content first.
 - Precedence: run the three-layer duplicate check before M22 classification. The check decides a duplicate or a superset there, not M22.
 - Action: no deploy, no Notion change. Report the duplicate. The row stays as is (usually `Done`).
 - Ambiguity → stop and ask the user with both inventories side by side. Notion `Done`/TMDB ID is context, not evidence.

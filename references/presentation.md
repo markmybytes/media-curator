@@ -56,6 +56,9 @@ Not ready (<N>):
 Rows to create: <none | name + Destination + year + TMDB id>
 ```
 
+A duplicate action cites the `qbittorrent files` evidence: video file counts
+and per-file sizes.
+
 ## Shape 3 — Exception question
 
 ```
